@@ -398,7 +398,13 @@ async function run() {
     await page.shot('12-stats');
 
     console.log('\nBulk import');
-    await page.eval(`t.click('.tab[data-view="cards"]'); t.click('[data-action="bulk"]')`);
+    await page.eval(`t.click('.tab[data-view="cards"]')`);
+    check('import/backup buttons are at the top of the Cards tab, above the list',
+      await page.eval(`const v = t.$('#view-cards'); return v.firstElementChild.id === 'dataPanel' && !!v.firstElementChild.querySelector('[data-action="bulk"]')
+        && t.$('#dataPanel').getBoundingClientRect().bottom <= t.$('#cardList').getBoundingClientRect().top`));
+    check('import/backup buttons fit at phone width', await page.eval(`return [...document.querySelectorAll('#dataPanel .btn')].every(b => b.scrollWidth <= b.clientWidth + 1) && document.documentElement.scrollWidth <= 390`));
+    await page.shot('2b-cards-top');
+    await page.eval(`t.click('[data-action="bulk"]')`);
     const resilientBefore = await page.eval(`return t.card('resilient')`);
     await page.eval(`t.type('#bulkText', [
       'cope (with) | deal with something difficult | week 2',

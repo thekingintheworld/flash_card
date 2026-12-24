@@ -714,6 +714,15 @@
     }
     var noSentence = state.cards.filter(function (c) { return !c.example; }).length;
     view.innerHTML =
+      '<div class="panel compact" id="dataPanel">' +
+        '<h3>Import and backup</h3>' +
+        '<div class="data-actions">' +
+          '<button type="button" class="btn" data-action="bulk">Bulk import</button>' +
+          '<button type="button" class="btn" data-action="export">Export backup</button>' +
+          '<button type="button" class="btn" data-action="import">Import backup</button>' +
+        '</div>' +
+        '<p class="muted small">Cards are saved in this browser only. Export a backup now and then; import it to move cards to another device.</p>' +
+      '</div>' +
       '<div class="toolbar">' +
         '<input type="search" id="cardSearch" placeholder="Search cards" aria-label="Search words or meanings" value="' + esc(cardFilter.q) + '" autocapitalize="off">' +
         '<button type="button" class="btn" data-action="select-mode" aria-pressed="' + !!selected + '">' + (selected ? 'Done' : 'Select') + '</button>' +
@@ -735,15 +744,6 @@
       '</div>' +
       '<p class="muted small" id="cardCount"></p>' +
       '<ul class="card-list" id="cardList"></ul>' +
-      '<div class="panel">' +
-        '<h3>Import and backup</h3>' +
-        '<div class="data-actions">' +
-          '<button type="button" class="btn" data-action="bulk">Bulk import</button>' +
-          '<button type="button" class="btn" data-action="export">Export backup</button>' +
-          '<button type="button" class="btn" data-action="import">Import backup</button>' +
-        '</div>' +
-        '<p class="muted small">Your cards are saved in this browser on this device only. Export a backup now and then, and import it to move your cards to another phone or browser.</p>' +
-      '</div>' +
       (selected
         ? '<div class="select-bar" id="selectBar" role="region" aria-label="Selected cards">' +
             '<button type="button" class="icon-btn" data-action="select-cancel" aria-label="Stop selecting">' +

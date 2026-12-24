@@ -214,7 +214,7 @@
    */
 
   function startReview() {
-    var due = L.shuffle(L.dueCards(state.cards, today()));
+    var due = L.shuffle(L.dueCards(state.cards, today(), reviewTagChoice()));
     if (!due.length) return;
     session = {
       s: L.createSession(due.map(function (c) { return c.id; })),
@@ -409,16 +409,43 @@
       '</div>';
   }
 
+  // The tag chosen on the Review tab ('' = all tags). A tag that no longer exists falls back to all.
+  function reviewTagChoice() {
+    var want = state.settings.reviewTag || '';
+    if (!want) return '';
+    var found = L.allTags(state.cards).filter(function (t) { return t.tag.toLowerCase() === want.toLowerCase(); })[0];
+    return found ? found.tag : '';
+  }
+
   function renderReviewHome(view) {
     var t = today();
     var st = L.computeStats(state.cards, state.reviewDays, t);
-    var next = L.nextDueDate(state.cards, t);
+    var tag = reviewTagChoice();
+    var pool = tag ? state.cards.filter(function (c) { return L.hasTag(c, tag); }) : state.cards;
+    var dueCount = L.dueCards(state.cards, t, tag).length;
+    var next = L.nextDueDate(pool, t);
     var reverse = state.settings.reverse;
     var nothing = !state.cards.length;
+    var tags = L.allTags(state.cards);
+    var tagSelect = tags.length
+      ? '<div class="review-tag"><label for="reviewTag">Tag</label>' +
+          '<select id="reviewTag">' +
+            '<option value=""' + (tag ? '' : ' selected') + '>All tags (' + st.due + ' due)</option>' +
+            tags.map(function (x) {
+              var n = L.dueCards(state.cards, t, x.tag).length;
+              return '<option value="' + esc(x.tag) + '"' + (x.tag === tag ? ' selected' : '') + '>' + esc(x.tag) + ' (' + n + ' due)</option>';
+            }).join('') +
+          '</select></div>'
+      : '';
+    var doneMsg = '';
+    if (nothing) doneMsg = 'You have no cards. Add some on the Cards tab.';
+    else if (!dueCount && tag) doneMsg = 'Nothing due in “' + esc(tag) + '” today.' + (next ? ' Next review: ' + friendlyDate(next) + '.' : '') + (st.due ? ' ' + plural(st.due, 'card') + ' due in other tags.' : '');
+    else if (!dueCount && next) doneMsg = 'All done for today. Next review: ' + friendlyDate(next) + '.';
     view.innerHTML =
       '<div class="panel hero">' +
-        '<div class="hero-num">' + st.due + '</div>' +
-        '<div class="hero-label">' + (st.due === 1 ? 'card due today' : 'cards due today') + '</div>' +
+        tagSelect +
+        '<div class="hero-num">' + dueCount + '</div>' +
+        '<div class="hero-label">' + (dueCount === 1 ? 'card due today' : 'cards due today') + (tag ? ' in “' + esc(tag) + '”' : '') + '</div>' +
         '<div class="segmented" role="group" aria-label="Review mode" style="margin-top:20px">' +
           '<button type="button" data-action="mode-normal" aria-pressed="' + !reverse + '">Normal</button>' +
           '<button type="button" data-action="mode-reverse" aria-pressed="' + reverse + '">Reverse</button>' +
@@ -426,10 +453,8 @@
         '<p class="muted small" style="margin-top:8px">' + (reverse
           ? 'See the meaning, type the word. Spelling is checked.'
           : 'See the word, recall the meaning, then flip.') + '</p>' +
-        '<button type="button" class="btn primary big" data-action="start-review"' + (st.due ? '' : ' disabled') + '>Review today</button>' +
-        (nothing
-          ? '<p class="muted" style="margin-top:12px">You have no cards. Add some on the Cards tab.</p>'
-          : (!st.due && next ? '<p class="muted" style="margin-top:12px">All done for today. Next review: ' + friendlyDate(next) + '.</p>' : '')) +
+        '<button type="button" class="btn primary big" data-action="start-review"' + (dueCount ? '' : ' disabled') + '>Review today</button>' +
+        (doneMsg ? '<p class="muted" style="margin-top:12px">' + doneMsg + '</p>' : '') +
       '</div>' +
       '<div class="mini-stats">' +
         '<div><b>' + st.streak + '</b><span>day streak</span></div>' +
@@ -468,6 +493,13 @@
       return;
     }
     if (e.target.closest('#flashcard')) flip();
+  });
+
+  $('#view-review').addEventListener('change', function (e) {
+    if (e.target.id !== 'reviewTag') return;
+    state.settings.reviewTag = e.target.value;
+    save();
+    renderReview();
   });
 
   $('#view-review').addEventListener('submit', function (e) {

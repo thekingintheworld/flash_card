@@ -56,6 +56,7 @@ When you upload a new version, open the app twice to see it (the first open refr
 | 5 | 14 days |
 
 - New cards start in Box 1 and are due straight away.
+- **Tag** (top of the Review tab): choose *All tags* or one tag, e.g. *week 2*. The number and **Review today** then cover only that tag's due cards. Each tag shows how many are due, and your choice is remembered.
 - **Got it** moves a card up one box (Box 5 stays in Box 5). Its next review is today + that box's interval.
 - **Again** moves a card back to Box 1, due tomorrow, and shows it again at the end of today's session. That repeat is practice only: getting it right doesn't move it up, so it stays in Box 1 for tomorrow.
 - **Normal mode:** you see the word (and partner word, e.g. *vulnerable (to)*), recall the meaning, then tap the card or press **Space** to flip. On a keyboard: **1** or **←** = Again, **2** or **→** = Got it.

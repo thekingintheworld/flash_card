@@ -177,8 +177,9 @@
 
   function isDue(card, today) { return card.nextReview <= today; }
 
-  function dueCards(cards, today) {
-    return cards.filter(function (c) { return isDue(c, today); });
+  // Cards due today; with a tag, only the due cards that have that tag.
+  function dueCards(cards, today, tag) {
+    return cards.filter(function (c) { return isDue(c, today) && (!tag || hasTag(c, tag)); });
   }
 
   /*
@@ -542,7 +543,7 @@
   function emptyState() {
     return {
       version: DATA_VERSION, cards: [], reviewDays: [], quizHistory: [],
-      settings: { theme: null, reverse: false, quizTag: null, quizCount: 5 }
+      settings: { theme: null, reverse: false, quizTag: null, quizCount: 5, reviewTag: '' }
     };
   }
 
@@ -561,6 +562,7 @@
       s.settings.reverse = !!raw.settings.reverse;
       if (typeof raw.settings.quizTag === 'string') s.settings.quizTag = raw.settings.quizTag;
       if (raw.settings.quizCount === 10) s.settings.quizCount = 10;
+      if (typeof raw.settings.reviewTag === 'string') s.settings.reviewTag = raw.settings.reviewTag;
     }
     return s;
   }

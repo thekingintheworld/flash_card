@@ -302,6 +302,30 @@ async function run() {
     check('"Show Khmer" reveals it', await page.eval(`return !t.$('.khmer-box').hidden && t.text('.khmer-box') === 'ធន់'`));
     await page.eval(`t.click('[data-action="end-review"]')`);
 
+    console.log('\nReview only one tag');
+    // Due now: resilient (reading, week 2) and rapidly (week 1). Nothing else.
+    await page.eval(`const d = t.data(); d.cards.forEach(c => { c.nextReview = (c.word === 'resilient' || c.word === 'rapidly') ? t.today() : t.plus(1); });
+      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
+    await page.reload();
+    check('tag dropdown on the Review tab, "All tags" by default', await page.eval(`return t.$('#reviewTag').value === '' && t.text('.hero-num') === '2'`));
+    check('each tag shows how many are due', await page.eval(`const o = [...t.$('#reviewTag').options].map(o => o.textContent); return o.includes('All tags (2 due)') && o.includes('week 2 (1 due)') && o.includes('week 1 (1 due)')`),
+      await page.eval(`return [...t.$('#reviewTag').options].map(o => o.textContent)`));
+    await page.eval(`t.$('#reviewTag').value = 'week 2'; t.$('#reviewTag').dispatchEvent(new Event('change', { bubbles: true }))`);
+    check('choosing "week 2" shows only its due cards', await page.eval(`return t.text('.hero-num') === '1' && t.text('.hero-label') === 'card due today in “week 2”'`));
+    await page.shot('17-review-tag');
+    await page.reload();
+    check('tag choice remembered after reload', await page.eval(`return t.$('#reviewTag').value === 'week 2' && t.text('.hero-num') === '1'`));
+    await page.eval(`t.click('[data-action="start-review"]')`);
+    check('review session has only the week 2 card', await page.eval(`return t.text('.session-count') === '1 left' && t.text('.card-word').startsWith('resilient')`));
+    await page.eval(`t.key(' '); t.key('2')`);
+    check('session done after that one card', await page.eval(`return t.text('.hero-label') === 'Session done'`));
+    await page.eval(`t.click('[data-action="end-review"]')`);
+    check('then nothing due in that tag, other tags mentioned', await page.eval(`return t.text('.hero-num') === '0' && t.$('[data-action="start-review"]').disabled && t.text('#view-review .hero').includes('1 card due in other tags')`),
+      await page.eval(`return t.text('#view-review .hero')`));
+    check('the week 1 card was not touched', await page.eval(`return t.card('rapidly').nextReview === t.today()`));
+    await page.eval(`t.$('#reviewTag').value = ''; t.$('#reviewTag').dispatchEvent(new Event('change', { bubbles: true }))`);
+    check('back to "All tags"', await page.eval(`return t.text('.hero-num') === '1' && t.data().settings.reviewTag === ''`));
+
     console.log('\nQuiz');
     await page.eval(`t.click('.tab[data-view="quiz"]')`);
     check('quiz defaults to tag "week 1"', await page.eval(`return t.$('#quizTag').value`) === 'week 1');

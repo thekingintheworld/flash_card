@@ -124,6 +124,11 @@ test('dueCards and nextDueDate', () => {
     card({ id: 'd', nextReview: '2026-12-23' })
   ];
   assert.deepEqual(L.dueCards(cards, TODAY).map(c => c.id), ['a', 'b']);
+  // Only one tag: due cards with that tag (any capitals)
+  cards[0].tags = ['week 2']; cards[1].tags = ['week 1']; cards[2].tags = ['week 2'];
+  assert.deepEqual(L.dueCards(cards, TODAY, 'Week 2').map(c => c.id), ['a']);
+  assert.deepEqual(L.dueCards(cards, TODAY, 'week 3').map(c => c.id), []);
+  assert.deepEqual(L.dueCards(cards, TODAY, '').map(c => c.id), ['a', 'b']);
   assert.equal(L.nextDueDate(cards, TODAY), '2026-12-23');
 });
 

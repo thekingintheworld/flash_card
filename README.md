@@ -88,6 +88,8 @@ If the browser blocks copying, the text appears in a box so you can select it an
 
 A word you already have is **updated instead of added twice**: its meaning is replaced, and its tags are replaced if the line (or the box) gives any; with no tag it keeps its tags. Its box, review dates, right/wrong counts, example sentence and Khmer meaning are kept. If the same word is on more than one line, the last line is used. The preview shows exactly what will be added and what will change before you press Import.
 
+**Import a .txt file:** a word list saved as a text file in the same format (one `word | meaning | tag` per line) can be loaded with **Cards → Import .txt file**, or with **Load .txt file** inside Bulk import. The file's lines appear in the box with the same preview, and nothing is added until you press Import.
+
 Because `|` separates the columns, a meaning can't contain `|`. With more than three columns, the last one is the tag.
 
 ## Tests

@@ -378,7 +378,14 @@ test('maskWord hides the word and its forms in an "e.g." example', () => {
     ['easy', 'e.g. she won easily; it was easier', 'e.g. she won ____; it was easier'],
     ['humble', 'e.g. he spoke humbly', 'e.g. he spoke ____'],
     ['stop', 'e.g. it stopped, stopping now', 'e.g. it ____, ____ now'],
-    ['look after', 'e.g. I looked after my sister', 'e.g. I ____ my sister']
+    ['look after', 'e.g. I looked after my sister', 'e.g. I ____ my sister'],
+    // Found in a real 300-word list:
+    ['interest rate', 'e.g. Higher interest rates can hurt stock prices.', 'e.g. Higher ____ can hurt stock prices.'],
+    ['role model', 'e.g. Parents are role models for their children.', 'e.g. Parents are ____ for their children.'],
+    ['natural resources', 'e.g. Water is a precious natural resource.', 'e.g. Water is a precious ____.'],
+    ['the lowest point', 'e.g. Sales reached their lowest point in 2015.', 'e.g. Sales reached their ____ in 2015.'],
+    ['oversleep', 'e.g. I overslept and missed my first class.', 'e.g. I ____ and missed my first class.'],
+    ['loss', 'e.g. A stop-loss limits your loss.', 'e.g. A stop-____ limits your ____.']
   ];
   for (const [word, text, expected] of cases) assert.equal(L.maskWord(text, word), expected, word);
 });

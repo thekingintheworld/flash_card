@@ -367,20 +367,28 @@
 
   /*
    * The word and its forms with -s, -es, -ed, -ing, -ly, -ies, including the usual
-   * spelling changes: organise -> organised/organising, variety -> varieties/varied,
-   * humble -> humbly, easy -> easily, stop -> stopped/stopping. Lower case, longest first.
+   * spelling changes: organise -> organised/organising, variety -> varieties,
+   * humble -> humbly, easy -> easily, stop -> stopped/stopping, oversleep -> overslept,
+   * and the singular of a plural (resources -> resource). Lower case, longest first.
    */
   function wordForms(word) {
     var w = String(word || '').trim().toLowerCase().replace(/\s+/g, ' ');
     if (!w) return [];
-    var space = w.indexOf(' ');
-    if (space !== -1) {
-      // A phrase changes its first word: look after -> looked after, looking after
-      var rest = w.slice(space);
-      return wordForms(w.slice(0, space)).map(function (f) { return f + rest; });
-    }
     var forms = [];
     var add = function (f) { if (forms.indexOf(f) === -1) forms.push(f); };
+    var space = w.indexOf(' ');
+    if (space !== -1) {
+      var words = w.split(' ');
+      // "the lowest point" also matches "lowest point" (e.g. "their lowest point")
+      if (words[0] === 'the' && words.length > 1) wordForms(words.slice(1).join(' ')).forEach(add);
+      // The first word changes: look after -> looked after, looking after
+      var rest = w.slice(space);
+      wordForms(words[0]).forEach(function (f) { add(f + rest); });
+      // The last word changes: interest rate -> interest rates, natural resources -> natural resource
+      var head = w.slice(0, w.lastIndexOf(' ') + 1);
+      wordForms(words[words.length - 1]).forEach(function (f) { add(head + f); });
+      return forms.sort(function (a, b) { return b.length - a.length; });
+    }
     add(w);
     ['s', 'es', 'ed', 'ing', 'ly', 'ies'].forEach(function (s) { add(w + s); });
     var base = w.slice(0, -1);
@@ -395,6 +403,9 @@
       var last = w.slice(-1);
       add(w + last + 'ed'); add(w + last + 'ing');
     }
+    if (/eep$/.test(w)) add(w.slice(0, -3) + 'ept');          // oversleep -> overslept, keep -> kept
+    if (w.length > 4 && /ies$/.test(w)) add(w.slice(0, -3) + 'y');  // activities -> activity
+    else if (w.length > 4 && /[^s]s$/.test(w)) add(base);         // resources -> resource (not "loss")
     return forms.sort(function (a, b) { return b.length - a.length; });
   }
 

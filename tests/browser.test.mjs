@@ -428,7 +428,26 @@ async function run() {
         && t.$('#dataPanel').getBoundingClientRect().bottom <= t.$('#cardList').getBoundingClientRect().top`));
     check('import/backup buttons fit at phone width', await page.eval(`return [...document.querySelectorAll('#dataPanel .btn')].every(b => b.scrollWidth <= b.clientWidth + 1) && document.documentElement.scrollWidth <= 390`));
     await page.shot('2b-cards-top');
+
+    // Import a .txt file (Windows line endings and a byte-order mark, as Notepad may save)
+    const txtFile = path.join(WORK, 'words.txt');
+    fs.writeFileSync(txtFile, '\uFEFFroutine | the usual things you do every day. e.g. My morning routine starts with coffee. | daily life\r\n' +
+      'commute | travel to work every day | daily life\r\n\r\napply (for) | ask formally for a job | work\r\n');
+    await page.eval(`t.click('[data-action="bulk-file"]')`);  // opens the file picker (filled in below)
+    {
+      const { root } = await page.send('DOM.getDocument');
+      const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#bulkFile' });
+      await page.send('DOM.setFileInputFiles', { nodeId, files: [txtFile] });
+    }
+    check('"Import .txt file" opens Bulk import with the file loaded', await page.waitFor(`t.$('#bulkDialog').open && t.$('#bulkText').value.startsWith('routine |')`));
+    check('says which file was loaded', await page.eval(`return t.text('#bulkFileNote')`) === 'Loaded words.txt (3 lines). Check the preview below, then press Import.');
+    check('file preview: 3 new cards, no errors', await page.eval(`const p = t.text('#bulkPreview'); return p.startsWith('3 new cards · 0 to update') && !p.includes('not understood')`), await page.eval(`return t.text('#bulkPreview')`));
+    await page.shot('18-txt-file');
+    await page.eval(`t.$('#bulkDialog').close()`);
+    check('closing without Import adds nothing', await page.eval(`return t.data().cards.length === 21 && !t.card('routine')`));
+
     await page.eval(`t.click('[data-action="bulk"]')`);
+    check('reopened Bulk import starts empty', await page.eval(`return t.$('#bulkText').value === '' && t.$('#bulkFileNote').hidden`));
     const resilientBefore = await page.eval(`return t.card('resilient')`);
     await page.eval(`t.type('#bulkText', [
       'cope (with) | deal with something difficult | week 2',

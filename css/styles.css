@@ -351,7 +351,10 @@ body.selecting .toast { bottom: calc(var(--tabbar-h) + env(safe-area-inset-botto
 .card-item-meaning { color: var(--text-2); font-size: .95rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card-item-badges { display: flex; gap: 6px; flex-wrap: wrap; }
 .empty-state { text-align: center; color: var(--text-2); padding: 32px 16px; }
-.data-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.data-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 560px) { .data-actions { grid-template-columns: repeat(4, 1fr); } }
+.label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.label-row .btn.small { min-height: 40px; }
 /* Compact import/backup box at the top of the Cards tab */
 .panel.compact { padding: 14px 16px; }
 .panel.compact > * + * { margin-top: 10px; }

@@ -750,6 +750,7 @@
         '<h3>Import and backup</h3>' +
         '<div class="data-actions">' +
           '<button type="button" class="btn" data-action="bulk">Bulk import</button>' +
+          '<button type="button" class="btn" data-action="bulk-file">Import .txt file</button>' +
           '<button type="button" class="btn" data-action="export">Export backup</button>' +
           '<button type="button" class="btn" data-action="import">Import backup</button>' +
         '</div>' +
@@ -877,6 +878,7 @@
     if (a.dataset.action === 'delete-selected') deleteSelected();
     if (a.dataset.action === 'add-card') openCardForm(null);
     if (a.dataset.action === 'bulk') openBulk();
+    if (a.dataset.action === 'bulk-file') $('#bulkFile').click();
     if (a.dataset.action === 'export') exportBackup();
     if (a.dataset.action === 'import') $('#backupFile').click();
   });
@@ -889,10 +891,33 @@
   function openBulk() {
     $('#bulkText').value = '';
     $('#bulkTags').value = '';
+    $('#bulkFileNote').hidden = true;
     updateBulkPreview();
     bulkDialog.showModal();
     setTimeout(function () { $('#bulkText').focus(); }, 30);
   }
+
+  // A .txt file with one "word | meaning | tag" per line: load it into the Bulk import box.
+  $('#bulkFileBtn').addEventListener('click', function () { $('#bulkFile').click(); });
+  $('#bulkFile').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { toast('That file is too big (over 2 MB).'); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var text = String(reader.result).replace(/^\uFEFF/, '');   // drop a byte-order mark
+      if (!bulkDialog.open) openBulk();
+      $('#bulkText').value = text;
+      var lines = text.split(/\r?\n/).filter(function (l) { return l.trim(); }).length;
+      var note = $('#bulkFileNote');
+      note.textContent = 'Loaded ' + file.name + ' (' + plural(lines, 'line') + '). Check the preview below, then press Import.';
+      note.hidden = false;
+      updateBulkPreview();
+    };
+    reader.onerror = function () { toast('Could not read that file.'); };
+    reader.readAsText(file);
+  });
 
   function updateBulkPreview() {
     var text = $('#bulkText').value;

@@ -123,7 +123,11 @@
 adapt (to) | change to fit | week 1</pre>
       <p class="muted small bulk-note">A word you already have gets the new meaning (and tag, if given) instead of a second card. Your progress and sentences are kept.</p>
       <div class="field">
-        <label for="bulkText">Cards</label>
+        <div class="label-row">
+          <label for="bulkText">Cards</label>
+          <button type="button" class="btn small" id="bulkFileBtn">Load .txt file</button>
+        </div>
+        <p id="bulkFileNote" class="muted small" hidden></p>
         <textarea id="bulkText" rows="8" spellcheck="false" placeholder="rapidly | very quickly | week 1&#10;cope (with) | deal with something difficult | week 2"></textarea>
       </div>
       <div class="field">
@@ -155,6 +159,7 @@ adapt (to) | change to fit | week 1</pre>
   </dialog>
 
   <input type="file" id="backupFile" accept="application/json,.json" hidden>
+  <input type="file" id="bulkFile" accept=".txt,text/plain" hidden>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="js/logic.js"></script>

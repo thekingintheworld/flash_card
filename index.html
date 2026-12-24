@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>IELTS Flashcards</title>
+  <meta name="description" content="Flashcards with spaced repetition for IELTS vocabulary. Works offline, no login.">
+  <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    // Apply the saved theme before the page paints, to avoid a flash.
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('ielts-flashcards-v1') || '{}');
+        var t = s && s.settings && s.settings.theme;
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) { /* storage blocked: use the system theme */ }
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand">IELTS Flashcards</h1>
+    <button id="themeToggle" class="icon-btn" type="button" aria-label="Switch to dark mode" title="Dark mode">
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+    </button>
+  </header>
+
+  <div id="storageWarning" class="banner warn" hidden></div>
+
+  <main id="main">
+    <section id="view-review" class="view" aria-labelledby="nav-review"></section>
+    <section id="view-cards" class="view" aria-labelledby="nav-cards" hidden></section>
+    <section id="view-quiz" class="view" aria-labelledby="nav-quiz" hidden></section>
+    <section id="view-stats" class="view" aria-labelledby="nav-stats" hidden></section>
+  </main>
+
+  <nav class="tabbar" aria-label="Sections">
+    <button id="nav-review" class="tab" data-view="review" type="button" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>
+      <span>Review</span>
+    </button>
+    <button id="nav-cards" class="tab" data-view="cards" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span>Cards</span>
+    </button>
+    <button id="nav-quiz" class="tab" data-view="quiz" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+      <span>Quiz</span>
+    </button>
+    <button id="nav-stats" class="tab" data-view="stats" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>
+      <span>Stats</span>
+    </button>
+  </nav>
+
+  <!-- Add / edit card -->
+  <dialog id="cardDialog" class="sheet" aria-labelledby="cardDialogTitle">
+    <form id="cardForm" method="dialog" novalidate>
+      <div class="sheet-head">
+        <h2 id="cardDialogTitle">Add card</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div id="sentenceReminder" class="banner remind" hidden>
+        <strong>Write your own example sentence first!</strong>
+        Using the word in your own sentence helps you remember it.
+      </div>
+      <div class="field">
+        <label for="f-word">Word <span class="req">required</span></label>
+        <input id="f-word" name="word" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <p id="dupWarning" class="field-warn" hidden></p>
+      </div>
+      <div class="field">
+        <label for="f-partner">Partner word / collocation</label>
+        <input id="f-partner" name="partner" autocomplete="off" autocapitalize="off" placeholder="e.g. to → vulnerable (to)">
+      </div>
+      <div class="field">
+        <label for="f-meaning">Meaning in simple English <span class="req">required</span></label>
+        <textarea id="f-meaning" name="meaning" rows="2" required></textarea>
+      </div>
+      <div class="field">
+        <label for="f-example">My example sentence <span class="req">required</span></label>
+        <textarea id="f-example" name="example" rows="3" placeholder="Write a sentence you might use in IELTS writing or speaking."></textarea>
+        <p id="exampleWarning" class="field-warn" hidden></p>
+      </div>
+      <div class="field">
+        <label for="f-khmer">Khmer meaning</label>
+        <input id="f-khmer" name="khmer" lang="km" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="f-tags">Tags <span class="hint">separate with commas</span></label>
+        <input id="f-tags" name="tags" autocomplete="off" autocapitalize="off" placeholder="week 1, reading">
+        <div id="tagChips" class="chips"></div>
+      </div>
+      <div id="cardMeta" class="meta" hidden></div>
+      <p id="formError" class="form-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" id="deleteCardBtn" class="btn danger-text" hidden>Delete</button>
+        <button type="button" id="skipSentenceBtn" class="btn ghost" hidden>Skip for now</button>
+        <span class="spacer"></span>
+        <button type="submit" id="saveCardBtn" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Bulk import -->
+  <dialog id="bulkDialog" class="sheet" aria-labelledby="bulkTitle">
+    <form id="bulkForm" method="dialog" novalidate>
+      <div class="sheet-head">
+        <h2 id="bulkTitle">Bulk import</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="muted">One card per line. The tag is optional; a partner word goes in brackets.</p>
+      <pre class="format">word | meaning | tag
+adapt (to) | change to fit | week 1</pre>
+      <p class="muted small bulk-note">A word you already have gets the new meaning (and tag, if given) instead of a second card. Your progress and sentences are kept.</p>
+      <div class="field">
+        <label for="bulkText">Cards</label>
+        <textarea id="bulkText" rows="8" spellcheck="false" placeholder="rapidly | very quickly | week 1&#10;cope (with) | deal with something difficult | week 2"></textarea>
+      </div>
+      <div class="field">
+        <label for="bulkTags">Tags for every line <span class="hint">optional</span></label>
+        <input id="bulkTags" autocomplete="off" autocapitalize="off" placeholder="week 2">
+      </div>
+      <div id="bulkPreview" class="preview" aria-live="polite"></div>
+      <div class="sheet-actions">
+        <span class="spacer"></span>
+        <button type="submit" id="bulkImportBtn" class="btn primary" disabled>Import</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Restore a backup -->
+  <dialog id="restoreDialog" class="sheet small" aria-labelledby="restoreTitle">
+    <div class="sheet-head">
+      <h2 id="restoreTitle">Import backup</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p id="restoreSummary"></p>
+    <div class="stack">
+      <button type="button" id="restoreMergeBtn" class="btn primary block">Add new cards, keep mine</button>
+      <button type="button" id="restoreReplaceBtn" class="btn danger block">Replace all my cards</button>
+      <button type="button" class="btn ghost block" data-close>Cancel</button>
+    </div>
+  </dialog>
+
+  <input type="file" id="backupFile" accept="application/json,.json" hidden>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/logic.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

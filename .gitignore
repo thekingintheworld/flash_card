@@ -1,0 +1,4 @@
+node_modules/
+.test-browser/
+.test-screenshots/
+*.log

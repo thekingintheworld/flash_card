@@ -1,0 +1,518 @@
+// End-to-end test in a real browser (headless Microsoft Edge or Google Chrome).
+// Run: node tests/browser.test.mjs   (add --screenshots to save phone-size screenshots)
+// Uses a throwaway browser profile inside this project folder and deletes it afterwards.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startServer } from '../scripts/serve.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const WORK = path.join(ROOT, '.test-browser');
+const SHOTS = path.join(ROOT, '.test-screenshots');
+const wantShots = process.argv.includes('--screenshots');
+
+const BROWSERS = [
+  process.env.BROWSER,
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+].filter(Boolean);
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let passed = 0;
+const failures = [];
+function check(name, ok, detail) {
+  if (ok) { passed++; console.log('  ok   ' + name); }
+  else { failures.push(name); console.log('  FAIL ' + name + (detail !== undefined ? '  -> ' + JSON.stringify(detail) : '')); }
+}
+
+/* ---------- Minimal Chrome DevTools Protocol client ---------- */
+class Page {
+  constructor(ws) {
+    this.ws = ws; this.id = 0; this.pending = new Map(); this.errors = [];
+    ws.addEventListener('message', ev => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result);
+      } else if (msg.method === 'Runtime.exceptionThrown') {
+        this.errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+      } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+        this.errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
+      } else if (msg.method === 'Page.javascriptDialogOpening') {
+        this.send('Page.handleJavaScriptDialog', { accept: true });  // say OK to confirm()
+      }
+    });
+  }
+  send(method, params = {}) {
+    const id = ++this.id;
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+  }
+  async eval(expr) {
+    const r = await this.send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error('In page: ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text));
+    return r.result.value;
+  }
+  async waitFor(expr, ms = 4000) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await this.eval(`return !!(${expr})`)) return true;
+      await sleep(50);
+    }
+    return false;
+  }
+  async load(url) {
+    await this.send('Page.navigate', { url });
+    await sleep(200);
+    await this.waitFor(`document.readyState === 'complete' && document.querySelector('#view-review .panel')`, 8000);
+  }
+  async reload() {
+    await this.send('Page.reload', { ignoreCache: true });
+    await sleep(300);
+    await this.waitFor(`document.readyState === 'complete' && document.querySelector('#view-review .panel')`, 8000);
+  }
+  async shot(name) {
+    if (!wantShots) return;
+    const { data } = await this.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    fs.writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
+  }
+}
+
+// Helpers that run inside the page
+const PAGE_HELPERS = `
+  window.t = {
+    $: s => document.querySelector(s),
+    click(s) { const el = document.querySelector(s); if (!el) throw new Error('No element: ' + s); el.click(); },
+    type(s, v) { const el = document.querySelector(s); if (!el) throw new Error('No element: ' + s); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); },
+    submit(s) { document.querySelector(s).requestSubmit(); },
+    key(k) { document.body.focus(); document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); },
+    data() { return JSON.parse(localStorage.getItem('ielts-flashcards-v1')); },
+    card(word) { return this.data().cards.find(c => c.word === word); },
+    today() { return FlashLogic.todayStr(); },
+    plus(n) { return FlashLogic.addDays(FlashLogic.todayStr(), n); },
+    text(s) { const el = document.querySelector(s); return el ? el.textContent.trim() : null; },
+    wait: ms => new Promise(r => setTimeout(r, ms))
+  };
+`;
+
+async function launch() {
+  const exe = BROWSERS.find(p => fs.existsSync(p));
+  if (!exe) throw new Error('No Edge or Chrome found. Set BROWSER=path/to/browser.');
+  fs.rmSync(WORK, { recursive: true, force: true });
+  fs.mkdirSync(path.join(WORK, 'tmp'), { recursive: true });
+  const profile = path.join(WORK, 'profile');
+  const env = { ...process.env, TEMP: path.join(WORK, 'tmp'), TMP: path.join(WORK, 'tmp'), TMPDIR: path.join(WORK, 'tmp') };
+  const proc = spawn(exe, [
+    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
+    '--disable-crash-reporter', '--disable-breakpad', `--crash-dumps-dir=${path.join(WORK, 'tmp')}`,
+    '--disable-features=msEdgeSidebarV2,EdgeCollections', 'about:blank'
+  ], { env, stdio: 'ignore' });
+  const portFile = path.join(profile, 'DevToolsActivePort');
+  let port = null;
+  for (let i = 0; i < 100 && !port; i++) {
+    await sleep(100);
+    if (fs.existsSync(portFile)) port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+  }
+  if (!port) throw new Error('Browser did not start');
+  let target;
+  for (let i = 0; i < 50 && !target; i++) {
+    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    target = list.find(t => t.type === 'page');
+    if (!target) await sleep(100);
+  }
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.addEventListener('open', res); ws.addEventListener('error', rej); });
+  const page = new Page(ws);
+  await page.send('Page.enable');
+  await page.send('Runtime.enable');
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: PAGE_HELPERS });
+  // Phone-sized screen (iPhone 12-ish)
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  return { proc, page, exe };
+}
+
+async function run() {
+  const server = await startServer(0);
+  const url = `http://127.0.0.1:${server.address().port}/index.html`;
+  if (wantShots) fs.mkdirSync(SHOTS, { recursive: true });
+  const { proc, page, exe } = await launch();
+  console.log('Browser: ' + exe);
+  try {
+    await page.load(url);
+
+    console.log('\nFirst run');
+    check('20 seed cards saved on first run', await page.eval(`return t.data().cards.length`) === 20);
+    check('home shows 20 cards due', await page.eval(`return t.text('.hero-num')`) === '20');
+    check('all seed cards tagged "week 1", no sentence', await page.eval(`return t.data().cards.every(c => c.tags[0] === 'week 1' && c.example === '')`));
+    await page.shot('1-home');
+
+    console.log('\nNo horizontal scrolling at phone width (390px)');
+    for (const v of ['review', 'cards', 'quiz', 'stats']) {
+      await page.eval(`t.click('.tab[data-view="${v}"]')`);
+      await sleep(80);
+      const w = await page.eval(`return document.documentElement.scrollWidth`);
+      check(`${v} view fits in 390px`, w <= 390, w);
+      if (v !== 'review') await page.shot('2-' + v);
+    }
+
+    console.log('\nAdd a card');
+    await page.eval(`t.click('.tab[data-view="cards"]'); t.click('[data-action="add-card"]')`);
+    check('add form opens', await page.waitFor(`t.$('#cardDialog').open`));
+    await page.eval(`t.type('#f-word', 'Reliable')`);
+    check('warns when the word already exists', await page.eval(`return !t.$('#dupWarning').hidden && t.text('#dupWarning').includes('reliable')`));
+    await page.eval(`t.type('#f-word', 'resilient (to)'); t.type('#f-meaning', 'able to recover quickly');
+      t.type('#f-example', 'Hardy plants are resilient to cold weather.'); t.type('#f-khmer', 'ធន់'); t.type('#f-tags', 'reading, week 2');`);
+    check('duplicate warning goes away for a new word', await page.eval(`return t.$('#dupWarning').hidden`));
+    await page.shot('3-add-form');
+    await page.eval(`t.submit('#cardForm')`);
+    check('form closes after save', await page.waitFor(`!t.$('#cardDialog').open`));
+    const added = await page.eval(`return t.card('resilient')`);
+    check('card saved with partner word split off', added && added.partner === 'to' && added.box === 1 && added.nextReview === await page.eval(`return t.today()`), added);
+    check('tags saved', added && added.tags.join(',') === 'reading,week 2');
+
+    console.log('\nSaving a duplicate needs a second press');
+    await page.eval(`t.click('[data-action="add-card"]'); t.type('#f-word', 'wealthy'); t.type('#f-meaning', 'rich'); t.type('#f-example', 'x'); t.submit('#cardForm')`);
+    check('first press shows "Save anyway"', await page.eval(`return t.$('#cardDialog').open && t.text('#saveCardBtn') === 'Save anyway'`));
+    await page.eval(`t.$('#cardDialog').close()`);
+    check('duplicate not added when cancelled', await page.eval(`return t.data().cards.filter(c => c.word === 'wealthy').length`) === 1);
+
+    console.log('\nData survives a reload');
+    await page.eval(`t.click('#themeToggle')`);
+    const theme = await page.eval(`return document.documentElement.dataset.theme`);
+    await page.reload();
+    check('21 cards after reload', await page.eval(`return t.data().cards.length`) === 21);
+    check('added card still there after reload', await page.eval(`return t.card('resilient').example`) === 'Hardy plants are resilient to cold weather.');
+    check('dark/light choice kept after reload', await page.eval(`return document.documentElement.dataset.theme`) === theme);
+    check('home shows 21 due', await page.eval(`return t.text('.hero-num')`) === '21');
+
+    console.log('\nReview (normal mode)');
+    await page.eval(`t.click('[data-action="mode-normal"]'); t.click('[data-action="start-review"]')`);
+    // Cards come in random order: handle the sentence reminder whenever it shows.
+    const current = async () => page.eval(`return document.querySelector('.back-word')?.textContent.replace(/ Box \\d$/, '').replace(/ \\(.*\\)$/, '').trim()`);
+    let first = await current();
+    const firstCard = await page.eval(`return t.card(${JSON.stringify(first)})`);
+    if (!firstCard.example) {
+      check('reminder opens for a card without a sentence', await page.waitFor(`t.$('#cardDialog').open && !t.$('#sentenceReminder').hidden`));
+      check('reminder text', await page.eval(`return t.text('#sentenceReminder').startsWith('Write your own example sentence first!')`));
+      await page.shot('4-reminder');
+      await page.eval(`t.submit('#cardForm')`);
+      check('cannot "Save & continue" without a sentence', await page.eval(`return t.$('#cardDialog').open && !t.$('#formError').hidden`));
+      await page.eval(`t.type('#f-example', 'This is my sentence with ${first} in it.'); t.submit('#cardForm')`);
+      check('sentence saved, review continues', await page.waitFor(`!t.$('#cardDialog').open && t.$('#flashcard')`));
+      check('sentence stored', (await page.eval(`return t.card(${JSON.stringify(first)}).example`)).includes(first));
+    }
+    check('front shown first (not flipped)', await page.eval(`return !t.$('#flashcard').classList.contains('flipped')`));
+    await page.shot('5-front');
+    await page.eval(`t.key(' ')`);
+    check('Space flips the card', await page.eval(`return t.$('#flashcard').classList.contains('flipped')`));
+    check('Got it / Again appear after flipping', await page.eval(`return !!t.$('[data-action="gotit"]') && !!t.$('[data-action="again"]')`));
+    await sleep(500);
+    await page.shot('6-back');
+    await page.eval(`t.click('[data-action="gotit"]')`);
+    let c1 = await page.eval(`return t.card(${JSON.stringify(first)})`);
+    check('"Got it": box 1 -> 2, next review in 2 days', c1.box === 2 && c1.nextReview === await page.eval(`return t.plus(2)`), c1);
+    check('counted as correct, review day recorded', c1.timesCorrect === 1 && await page.eval(`return t.data().reviewDays.includes(t.today())`));
+
+    // Second card: skip the reminder, then "Again"
+    await sleep(100);
+    const second = await current();
+    if (await page.eval(`return t.$('#cardDialog').open`)) {
+      await page.eval(`t.click('#skipSentenceBtn')`);
+      check('"Skip for now" closes the reminder', await page.waitFor(`!t.$('#cardDialog').open`));
+    }
+    await page.eval(`t.click('#flashcard')`);
+    check('tap flips the card', await page.eval(`return t.$('#flashcard').classList.contains('flipped')`));
+    await page.eval(`t.click('[data-action="again"]')`);
+    let c2 = await page.eval(`return t.card(${JSON.stringify(second)})`);
+    check('"Again": back to box 1, due tomorrow', c2.box === 1 && c2.nextReview === await page.eval(`return t.plus(1)`), c2);
+    check('counted as wrong', c2.timesWrong === 1);
+    check('"Again" adds a repeat: 21 cards + 1 repeat - 2 answered = 20 left',await page.eval(`return t.text('.session-count')`) === '20 left', await page.eval(`return t.text('.session-count')`));
+
+    // Answer the rest with "Got it" (key 2) and check the repeat comes last
+    let order = [];
+    for (let i = 0; i < 30; i++) {
+      if (await page.eval(`return !!t.$('#view-review .hero-num') && !t.$('#flashcard')`)) break;
+      if (await page.eval(`return t.$('#cardDialog').open`)) await page.eval(`t.click('#skipSentenceBtn')`);
+      await sleep(30);
+      order.push(await current());
+      await page.eval(`t.key(' ')`);
+      await page.eval(`t.key('2')`);
+      await sleep(30);
+    }
+    check('the "Again" card comes back at the end', order[order.length - 1] === second, order.slice(-3));
+    c2 = await page.eval(`return t.card(${JSON.stringify(second)})`);
+    check('repeat after "Again" stays in box 1 (practice only)', c2.box === 1 && c2.nextReview === await page.eval(`return t.plus(1)`) && c2.timesCorrect === 0, c2);
+    check('session summary shown', await page.eval(`return t.text('.hero-label') === 'Session done'`));
+    await page.shot('7-done');
+    await page.eval(`t.click('[data-action="end-review"]')`);
+    check('nothing due after the session', await page.eval(`return t.text('.hero-num')`) === '0');
+    check('Review button disabled when nothing is due', await page.eval(`return t.$('[data-action="start-review"]').disabled`));
+
+    console.log('\nProgress survives a reload');
+    await page.reload();
+    const boxes = await page.eval(`const s = FlashLogic.computeStats(t.data().cards, t.data().reviewDays, t.today()); return s.boxes`);
+    check('box counts kept: 1 in box 1, 20 in box 2', boxes[1] === 1 && boxes[2] === 20, boxes);
+    check('streak is 1 day', await page.eval(`return FlashLogic.computeStreak(t.data().reviewDays, t.today())`) === 1);
+
+    console.log('\nReverse mode (type the word)');
+    // Make two cards due again
+    await page.eval(`const d = t.data(); d.cards.forEach(c => { if (c.word === 'rapidly' || c.word === 'resilient') { c.nextReview = t.today(); c.box = 3; } });
+      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
+    await page.reload();
+    await page.eval(`t.click('[data-action="mode-reverse"]')`);
+    check('reverse mode choice saved', await page.eval(`return t.data().settings.reverse`) === true);
+    await page.eval(`t.click('[data-action="start-review"]')`);
+    await sleep(100);
+    if (await page.eval(`return t.$('#cardDialog').open`)) await page.eval(`t.click('#skipSentenceBtn')`);
+    const clue = await page.eval(`return t.text('.reverse-clue')`);
+    const target = await page.eval(`return t.data().cards.find(c => c.meaning === ${JSON.stringify(clue)}).word`);
+    check('meaning shown, word hidden', !(await page.eval(`return t.$('#view-review').textContent.includes(${JSON.stringify(target)})`)));
+    const typo = target === 'rapidly' ? 'rappidly' : 'resiliant';
+    await page.eval(`t.type('#reverseInput', '${typo}'); t.submit('#reverseForm')`);
+    check('wrong spelling detected', await page.eval(`return t.text('.verdict') === 'Not quite'`));
+    check('wrong letters highlighted', await page.eval(`return document.querySelectorAll('.spell .wrong, .spell .extra').length > 0`));
+    await page.shot('8-spelling');
+    let rc = await page.eval(`return t.card(${JSON.stringify(target)})`);
+    check('wrong spelling = Again: back to box 1', rc.box === 1 && rc.nextReview === await page.eval(`return t.plus(1)`), rc);
+    await sleep(450);
+    await page.eval(`t.click('#nextBtn')`);
+    await sleep(100);
+    if (await page.eval(`return t.$('#cardDialog').open`)) await page.eval(`t.click('#skipSentenceBtn')`);
+    const clue2 = await page.eval(`return t.text('.reverse-clue')`);
+    const target2 = await page.eval(`return t.data().cards.find(c => c.meaning === ${JSON.stringify(clue2)}).word`);
+    await page.eval(`t.type('#reverseInput', ${JSON.stringify(target2.toUpperCase())}); t.submit('#reverseForm')`);
+    check('right spelling in capitals counts as correct', await page.eval(`return t.text('.verdict').startsWith('Correct!')`));
+    rc = await page.eval(`return t.card(${JSON.stringify(target2)})`);
+    check('correct = Got it: box 3 -> 4, next review in 7 days', rc.box === 4 && rc.nextReview === await page.eval(`return t.plus(7)`), rc);
+    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-normal"]')`);
+
+    console.log('\nKhmer meaning hidden until asked');
+    await page.eval(`const d = t.data(); d.cards.find(c => c.word === 'resilient').nextReview = t.today();
+      d.cards.forEach(c => { if (c.word !== 'resilient') c.nextReview = t.plus(1); }); localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
+    await page.reload();
+    await page.eval(`t.click('[data-action="start-review"]'); t.key(' ')`);
+    check('Khmer hidden by default', await page.eval(`return t.$('.khmer-box').hidden`));
+    await page.eval(`t.click('[data-action="toggle-khmer"]')`);
+    check('"Show Khmer" reveals it', await page.eval(`return !t.$('.khmer-box').hidden && t.text('.khmer-box') === 'ធន់'`));
+    await page.eval(`t.click('[data-action="end-review"]')`);
+
+    console.log('\nQuiz');
+    await page.eval(`t.click('.tab[data-view="quiz"]')`);
+    check('quiz defaults to tag "week 1"', await page.eval(`return t.$('#quizTag').value`) === 'week 1');
+    await page.eval(`t.click('[data-action="quiz-count"][data-count="5"]'); t.click('[data-action="start-quiz"]')`);
+    let sawGap = false, sawMeaning = false;
+    for (let i = 0; i < 5; i++) {
+      const q = await page.eval(`
+        const gap = t.$('.gap-sentence');
+        const cards = t.data().cards;
+        if (gap) {
+          const text = gap.textContent;
+          const c = cards.find(c => c.example && text.replace('____', c.word.toLowerCase()).toLowerCase() === c.example.toLowerCase());
+          return { type: 'gap', answer: c && c.word };
+        }
+        const clue = t.text('.reverse-clue');
+        return { type: 'meaning', answer: cards.find(c => c.meaning === clue).word };`);
+      if (q.type === 'gap') sawGap = true; else sawMeaning = true;
+      // Get question 1 wrong on purpose, the rest right
+      await page.eval(`t.type('#quizInput', ${JSON.stringify(i === 0 ? 'wrongword' : q.answer)}); t.submit('#quizForm')`);
+      await sleep(450);
+      if (i === 0) await page.shot('9-quiz-answer');
+      await page.eval(`t.click('#quizNext')`);
+      await sleep(50);
+    }
+    check('meaning used as clue for cards without a sentence', sawMeaning);
+    check('score shown at the end: 4/5', await page.eval(`return t.text('.score-big')`) === '4/5', await page.eval(`return t.text('.score-big')`));
+    check('quiz score saved', await page.eval(`const h = t.data().quizHistory; return h.length === 1 && h[0].score === 4 && h[0].total === 5 && h[0].tag === 'week 1'`));
+    check('quiz does not change review boxes', await page.eval(`return FlashLogic.computeStats(t.data().cards, [], t.today()).boxes[2]`) >= 18);
+    await page.shot('10-score');
+    // Gap-fill with a sentence: make a quiz from a tag with one card that has one
+    await page.eval(`t.click('[data-action="new-quiz"]'); t.$('#quizTag').value = 'reading'; t.$('#quizTag').dispatchEvent(new Event('change', { bubbles: true })); t.click('[data-action="start-quiz"]')`);
+    check('gap-fill replaces the word with ____', await page.eval(`return t.text('.gap-sentence')`) === 'Hardy plants are ____ to cold weather.', await page.eval(`return t.text('.gap-sentence')`));
+    await page.shot('11-gapfill');
+    await page.eval(`t.type('#quizInput', 'resilient'); t.submit('#quizForm')`);
+    check('gap-fill answer checked', await page.eval(`return t.text('.verdict') === 'Correct!'`));
+    await sleep(450);
+    await page.eval(`t.click('#quizNext')`);
+    check('1/1 when the tag has only one card', await page.eval(`return t.text('.score-big')`) === '1/1');
+
+    console.log('\nCopy quiz result');
+    const copied = await page.eval(`
+      let got = null;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: s => { got = s; return Promise.resolve(); } } });
+      t.click('#copyResultBtn');
+      await t.wait(50);
+      return { text: got, label: t.text('#copyResultBtn') };`);
+    const expectedHead = 'Quiz ' + await page.eval(`return FlashLogic.longDate(t.today())`) + ' | reading | Score 1/1';
+    check('"Copy result" copies plain text', copied.text === expectedHead + '\nresilient - correct', copied.text);
+    check('button confirms the copy', copied.label === 'Copied ✓');
+    const fallback = await page.eval(`
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('blocked')) } });
+      const exec = document.execCommand; document.execCommand = () => false;
+      t.click('#copyResultBtn');
+      await t.wait(50);
+      document.execCommand = exec;
+      const box = t.$('#quizResultText');
+      return { shown: !box.hidden, text: box.value };`);
+    check('if copying is blocked, the text is shown to copy by hand', fallback.shown && fallback.text.startsWith(expectedHead), fallback);
+
+    console.log('\nWord hidden in the meaning\'s "e.g." example');
+    await page.eval(`const d = t.data();
+      d.cards.forEach(c => { c.nextReview = t.plus(1); });
+      const c = d.cards.find(c => c.word === 'considerably');
+      Object.assign(c, { meaning: 'a lot. e.g. Smartphone use rose considerably between 2016 and 2026.', example: '', tags: ['eg test'], nextReview: t.today() });
+      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
+    await page.reload();
+    await page.eval(`t.click('.tab[data-view="quiz"]'); t.$('#quizTag').value = 'eg test'; t.$('#quizTag').dispatchEvent(new Event('change', { bubbles: true })); t.click('[data-action="start-quiz"]')`);
+    check('quiz clue hides the word in the e.g. example', await page.eval(`return t.text('.reverse-clue')`) === 'a lot. e.g. Smartphone use rose ____ between 2016 and 2026.', await page.eval(`return t.text('.reverse-clue')`));
+    check('the word appears nowhere on the question screen', await page.eval(`return !t.$('#view-quiz').textContent.toLowerCase().includes('considerably')`));
+    await page.shot('16-masked-clue');
+    await page.eval(`t.click('[data-action="quiz-skip"]')`);
+    await sleep(450);
+    await page.eval(`t.click('#quizNext')`);
+    check('results show the full meaning with the word', await page.eval(`return t.text('.result-list').includes('rose considerably between')`));
+    const copied2 = await page.eval(`
+      let got = null;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: s => { got = s; return Promise.resolve(); } } });
+      t.click('#copyResultBtn'); await t.wait(50); return got;`);
+    check('copied text for a wrong answer', copied2 === expectedHead.replace('reading | Score 1/1', 'eg test | Score 0/1') + '\nconsiderably - wrote: (nothing)', copied2);
+    await page.eval(`t.click('[data-action="new-quiz"]'); t.click('.tab[data-view="review"]'); t.click('[data-action="mode-reverse"]'); t.click('[data-action="start-review"]')`);
+    await sleep(100);
+    if (await page.eval(`return t.$('#cardDialog').open`)) await page.eval(`t.click('#skipSentenceBtn')`);
+    check('reverse review clue hides the word too', await page.eval(`return t.text('.reverse-clue')`) === 'a lot. e.g. Smartphone use rose ____ between 2016 and 2026.');
+    await page.eval(`t.click('[data-action="give-up"]')`);
+    check('after answering, the full meaning is shown', await page.eval(`return t.$('#view-review').textContent.includes('rose considerably between')`));
+    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-normal"]')`);
+
+    console.log('\nStats');
+    await page.eval(`t.click('.tab[data-view="stats"]')`);
+    const tiles = await page.eval(`return [...document.querySelectorAll('.tile b')].map(b => b.textContent)`);
+    check('total, due, streak, accuracy tiles', tiles[0] === '21' && tiles[2] === '1' && /%$/.test(tiles[3]), tiles);
+    const bars = await page.eval(`return [...document.querySelectorAll('.box-row .val')].map(v => Number(v.textContent))`);
+    check('bar chart has 5 boxes adding up to 21', bars.length === 5 && bars.reduce((a, b) => a + b, 0) === 21, bars);
+    await page.shot('12-stats');
+
+    console.log('\nBulk import');
+    await page.eval(`t.click('.tab[data-view="cards"]'); t.click('[data-action="bulk"]')`);
+    const resilientBefore = await page.eval(`return t.card('resilient')`);
+    await page.eval(`t.type('#bulkText', [
+      'cope (with) | deal with something difficult | week 2',
+      'resilient | able to recover quickly after problems | week 2, reading',
+      'scarce | not enough | week 2',
+      'rapidly | very quickly | week 1',
+      'hardy | strong; can survive difficult conditions | week 1, writing',
+      'broken line'
+    ].join('\\n'))`);
+    const preview = await page.eval(`return t.text('#bulkPreview')`);
+    check('preview: 2 new, 2 to update', preview.startsWith('2 new cards · 2 to update'), preview);
+    check('preview shows what changes', preview.includes('resilient (to): meaning → “able to recover quickly after problems”') && preview.includes('tags week 1 → week 1, writing'), preview);
+    check('preview: unchanged word and bad line', preview.includes('already up to date: rapidly') && preview.includes('Line 6'), preview);
+    check('button says what will happen', await page.eval(`return t.text('#bulkImportBtn')`) === 'Add 2, update 2');
+    await page.shot('13-bulk');
+    await page.eval(`t.submit('#bulkForm')`);
+    check('new cards added, no duplicates made', await page.eval(`return t.data().cards.length === 23 && t.data().cards.filter(c => c.word === 'resilient').length === 1`));
+    check('new card gets the tag from the third column', await page.eval(`const c = t.card('cope'); return c.partner === 'with' && c.tags.join() === 'week 2'`));
+    const resilientAfter = await page.eval(`return t.card('resilient')`);
+    check('existing card: meaning and tags updated', resilientAfter.meaning === 'able to recover quickly after problems' && resilientAfter.tags.slice().sort().join() === 'reading,week 2', resilientAfter);
+    check('existing card: progress, sentence, Khmer and partner kept',
+      ['id', 'box', 'nextReview', 'timesCorrect', 'timesWrong', 'example', 'khmer', 'partner'].every(k => resilientAfter[k] === resilientBefore[k]));
+    check('tag-only update', await page.eval(`return t.card('hardy').tags.join()`) === 'week 1,writing');
+    await page.reload();
+    check('bulk updates survive a reload', await page.eval(`return t.card('resilient').meaning`) === 'able to recover quickly after problems');
+    await page.eval(`t.click('.tab[data-view="cards"]')`);
+
+    console.log('\nEdit and delete');
+    await page.eval(`t.click('[data-id="' + t.card('scarce').id + '"]')`);
+    check('edit form opens with the card', await page.waitFor(`t.$('#cardDialog').open && t.$('#f-word').value === 'scarce'`));
+    await page.eval(`t.type('#f-meaning', 'not enough; hard to find'); t.type('#f-example', 'Water is scarce in the desert.'); t.submit('#cardForm')`);
+    check('edit saved', await page.eval(`return t.card('scarce').meaning`) === 'not enough; hard to find');
+    await page.waitFor(`!t.$('#cardDialog').open`);
+    await page.eval(`t.click('[data-id="' + t.card('scarce').id + '"]')`);
+    await page.waitFor(`t.$('#cardDialog').open && t.$('#f-word').value === 'scarce' && !t.$('#deleteCardBtn').hidden`);
+    await page.eval(`t.click('#deleteCardBtn')`);
+    check('card deleted (after confirm)', await page.waitFor(`!t.$('#cardDialog').open && !t.card('scarce') && t.data().cards.length === 22`),
+      await page.eval(`return { open: t.$('#cardDialog').open, n: t.data().cards.length }`));
+
+    // Regression: reopening the form straight after closing it must not lose the new form's state
+    await page.eval(`t.click('[data-id="' + t.card('hardy').id + '"]')`);
+    await page.eval(`t.$('#cardDialog').close(); t.click('[data-id="' + t.card('wealthy').id + '"]')`);   // reopen at once
+    await sleep(100);  // let the late "close" event arrive
+    await page.eval(`t.type('#f-meaning', 'rich; having a lot of money'); t.submit('#cardForm');
+      if (t.$('#cardDialog').open && t.text('#saveCardBtn') === 'Save anyway') t.submit('#cardForm');`);  // no sentence yet: confirm
+    check('quick close-and-reopen: the new form still saves', await page.waitFor(`!t.$('#cardDialog').open && t.card('wealthy').meaning === 'rich; having a lot of money'`));
+
+    console.log('\nSelect several cards and delete them');
+    await page.eval(`t.click('[data-action="select-mode"]')`);
+    check('Select shows checkboxes and the selection bar', await page.eval(`return !!t.$('#selectBar') && t.$('.card-item').getAttribute('role') === 'checkbox' && t.text('[data-action="select-mode"]') === 'Done'`));
+    check('nothing selected yet, Delete disabled', await page.eval(`return t.text('#selectCount') === '0 selected' && t.$('#deleteSelectedBtn').disabled`));
+    await page.eval(`t.click('[data-id="' + t.card('adapt').id + '"]')`);
+    check('tapping a card selects it (does not open the edit form)', await page.eval(`return t.text('#selectCount') === '1 selected' && !t.$('#cardDialog').open && t.$('[data-id="' + t.card('adapt').id + '"]').getAttribute('aria-checked') === 'true'`));
+    await page.eval(`t.click('[data-id="' + t.card('adapt').id + '"]')`);
+    check('tapping again unselects it', await page.eval(`return t.text('#selectCount') === '0 selected'`));
+    await page.eval(`t.click('[data-id="' + t.card('adapt').id + '"]'); t.$('#cardTag').value = 'week 2'; t.$('#cardTag').dispatchEvent(new Event('change', { bubbles: true }))`);
+    check('changing the filter drops cards that are no longer shown', await page.eval(`return t.text('#selectCount') === '0 selected'`));
+    await page.eval(`t.click('#selectAllBtn')`);
+    check('"Select all" picks only the cards shown (2 in week 2)', await page.eval(`return t.text('#selectCount') === '2 selected' && t.text('#selectAllBtn') === 'Clear' && t.text('#deleteSelectedBtn') === 'Delete 2'`));
+    check('selection bar fits the phone screen', await page.eval(`return document.documentElement.scrollWidth`) <= 390);
+    await page.shot('15-select');
+    await page.eval(`t.click('#deleteSelectedBtn')`);
+    check('selected cards deleted (after confirm)', await page.waitFor(`t.data().cards.length === 20 && !t.card('cope') && !t.card('resilient')`));
+    check('select mode ends after deleting', await page.eval(`return !t.$('#selectBar') && !t.$('.card-item.selecting') && t.text('[data-action="select-mode"]') === 'Select'`));
+    await page.eval(`t.click('[data-action="select-mode"]'); t.key('Escape')`);
+    check('Escape leaves select mode', await page.eval(`return !t.$('#selectBar')`));
+    await page.reload();
+    check('deleting several survives a reload', await page.eval(`return t.data().cards.length`) === 20);
+    await page.eval(`t.click('.tab[data-view="cards"]')`);
+
+    console.log('\nExport and import backup');
+    const exported = await page.eval(`
+      let blob = null;
+      const orig = URL.createObjectURL;
+      const origClick = HTMLAnchorElement.prototype.click;
+      URL.createObjectURL = b => { blob = b; return orig.call(URL, b); };
+      HTMLAnchorElement.prototype.click = function () {};   // don't actually download a file
+      t.click('[data-action="export"]');
+      URL.createObjectURL = orig;
+      HTMLAnchorElement.prototype.click = origClick;
+      return JSON.parse(await blob.text());`);
+    check('export has all cards', exported.app === 'ielts-flashcards' && exported.cards.length === 20);
+    const backupFile = path.join(WORK, 'backup.json');
+    exported.cards = exported.cards.slice(0, 2).concat([{ word: 'abundant', meaning: 'more than enough', tags: ['week 3'] }]);
+    fs.writeFileSync(backupFile, JSON.stringify(exported));
+    const { root } = await page.send('DOM.getDocument');
+    const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#backupFile' });
+    await page.send('DOM.setFileInputFiles', { nodeId, files: [backupFile] });
+    check('import dialog opens', await page.waitFor(`t.$('#restoreDialog').open`));
+    check('import summary counts new cards', await page.eval(`return t.text('#restoreSummary').includes('3 cards') && t.text('#restoreSummary').includes('1 of them is')`), await page.eval(`return t.text('#restoreSummary')`));
+    await page.eval(`t.click('#restoreMergeBtn')`);
+    check('merge adds only the new card', await page.eval(`return t.data().cards.length === 21 && !!t.card('abundant')`));
+    await page.send('DOM.setFileInputFiles', { nodeId, files: [backupFile] });
+    await page.waitFor(`t.$('#restoreDialog').open`);
+    await page.eval(`t.click('#restoreReplaceBtn')`);
+    check('replace swaps in the file\'s cards', await page.waitFor(`t.data().cards.length === 3`));
+    await page.reload();
+    check('restored cards survive a reload', await page.eval(`return t.data().cards.length`) === 3);
+
+    console.log('\nDark mode screenshot');
+    await page.eval(`document.documentElement.dataset.theme = 'dark'; t.click('.tab[data-view="stats"]')`);
+    await page.shot('14-dark');
+
+    check('no JavaScript errors in the page', page.errors.length === 0, page.errors);
+  } finally {
+    proc.kill();
+    server.close();
+    await sleep(800);
+    for (let i = 0; i < 10; i++) {
+      try { fs.rmSync(WORK, { recursive: true, force: true }); break; } catch { await sleep(500); }
+    }
+  }
+  console.log(`\n${passed} passed, ${failures.length} failed`);
+  process.exit(failures.length ? 1 : 0);
+}
+
+run().catch(err => { console.error(err); process.exit(1); });

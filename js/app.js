@@ -1,0 +1,1366 @@
+/* IELTS Flashcards: user interface. Scheduling, parsing and saving live in logic.js. */
+(function () {
+  'use strict';
+
+  var L = window.FlashLogic;
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function today() { return L.todayStr(); }
+
+  function friendlyDate(d) {
+    if (!d) return '';
+    var diff = L.daysBetween(today(), d);
+    if (diff === 0) return 'today';
+    if (diff === 1) return 'tomorrow';
+    if (diff === -1) return 'yesterday';
+    var p = d.split('-').map(Number);
+    var date = new Date(p[0], p[1] - 1, p[2]);
+    var opts = { weekday: 'short', day: 'numeric', month: 'short' };
+    if (p[0] !== new Date().getFullYear()) opts.year = 'numeric';
+    return date.toLocaleDateString('en-GB', opts);
+  }
+
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+
+  /* ---------- Storage ---------- */
+
+  function memoryStorage() {
+    var m = {};
+    return {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; },
+      setItem: function (k, v) { m[k] = String(v); },
+      removeItem: function (k) { delete m[k]; }
+    };
+  }
+
+  var storageOk = true;
+  var storage;
+  try {
+    storage = window.localStorage;
+    storage.setItem('__flashcards_test', '1');
+    storage.removeItem('__flashcards_test');
+  } catch (e) {
+    storageOk = false;
+    storage = memoryStorage();
+  }
+
+  var store = L.createStore(storage);
+  var loaded = store.load(today());
+  var state = loaded.state;
+
+  function save() {
+    try {
+      store.save(state);
+      return true;
+    } catch (e) {
+      toast('Could not save. Your browser storage may be full.');
+      return false;
+    }
+  }
+
+  if (loaded.firstRun) save();
+
+  var warning = $('#storageWarning');
+  if (!storageOk) {
+    warning.textContent = 'Your browser is blocking storage (private mode?), so cards will not be kept after you close this page.';
+    warning.hidden = false;
+  } else if (loaded.recovered) {
+    warning.textContent = 'Your saved cards could not be read, so the starter cards were loaded. The old data was kept in browser storage under "' + L.STORAGE_KEY + '-unreadable-backup".';
+    warning.hidden = false;
+  }
+
+  function getCard(id) {
+    for (var i = 0; i < state.cards.length; i++) if (state.cards[i].id === id) return state.cards[i];
+    return null;
+  }
+
+  function putCard(card) {
+    for (var i = 0; i < state.cards.length; i++) {
+      if (state.cards[i].id === card.id) { state.cards[i] = card; return; }
+    }
+    state.cards.push(card);
+  }
+
+  function markReviewDay() {
+    var t = today();
+    if (state.reviewDays.indexOf(t) === -1) state.reviewDays.push(t);
+  }
+
+  /* ---------- Toast ---------- */
+
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+
+  /* ---------- Theme ---------- */
+
+  function effectiveTheme() {
+    var t = document.documentElement.getAttribute('data-theme');
+    if (t) return t;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+
+  function updateThemeButton() {
+    var dark = effectiveTheme() === 'dark';
+    var b = $('#themeToggle');
+    b.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    b.title = dark ? 'Light mode' : 'Dark mode';
+  }
+
+  $('#themeToggle').addEventListener('click', function () {
+    var next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    state.settings.theme = next;
+    save();
+    updateThemeButton();
+  });
+  if (state.settings.theme) document.documentElement.setAttribute('data-theme', state.settings.theme);
+  updateThemeButton();
+
+  /* ---------- Navigation ---------- */
+
+  var currentView = 'review';
+
+  function showView(name) {
+    if (name !== 'cards') stopSelecting(false);
+    currentView = name;
+    $$('.tab').forEach(function (t) {
+      if (t.dataset.view === name) t.setAttribute('aria-current', 'page');
+      else t.removeAttribute('aria-current');
+    });
+    $$('.view').forEach(function (v) { v.hidden = v.id !== 'view-' + name; });
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  $$('.tab').forEach(function (t) {
+    t.addEventListener('click', function () { showView(t.dataset.view); });
+  });
+
+  function render() {
+    if (currentView === 'review') renderReview();
+    else if (currentView === 'cards') renderCards();
+    else if (currentView === 'quiz') renderQuiz();
+    else if (currentView === 'stats') renderStats();
+  }
+
+  function wordHtml(card) {
+    return esc(card.word) + (card.partner ? ' <span class="card-partner">(' + esc(card.partner) + ')</span>' : '');
+  }
+
+  function tagsHtml(card) {
+    if (!card.tags || !card.tags.length) return '';
+    return '<div class="card-tags">' + card.tags.map(function (t) {
+      return '<span class="badge">' + esc(t) + '</span>';
+    }).join('') + '</div>';
+  }
+
+  function khmerHtml(card, shown) {
+    if (!card.khmer) return '';
+    return '<div><button type="button" class="btn small" data-action="toggle-khmer" aria-expanded="' + shown + '">' +
+      (shown ? 'Hide Khmer' : 'Show Khmer') + '</button>' +
+      '<div class="khmer-box" lang="km"' + (shown ? '' : ' hidden') + ' style="margin-top:8px">' + esc(card.khmer) + '</div></div>';
+  }
+
+  function exampleHtml(card) {
+    if (card.example) return '<div class="back-example">' + esc(card.example) + '</div>';
+    return '<div class="back-example empty">No example sentence yet. ' +
+      '<button type="button" class="btn small" data-action="write-sentence">Write one</button></div>';
+  }
+
+  /* Spelling: two lines, what you typed and the correct word, wrong letters highlighted. */
+  function spellingHtml(typed, correct) {
+    var parts = L.diffSpelling(typed, correct);
+    var ch = function (c) { return c === ' ' ? '&nbsp;' : esc(c); };
+    var typedLine = parts.map(function (p) {
+      if (p.type === 'ok') return '<span class="ok">' + ch(p.ch) + '</span>';
+      if (p.type === 'wrong') return '<span class="wrong">' + ch(p.ch) + '</span>';
+      if (p.type === 'extra') return '<span class="extra">' + ch(p.ch) + '</span>';
+      return '<span class="missing" aria-hidden="true">&nbsp;</span>';
+    }).join('');
+    var correctLine = parts.filter(function (p) { return p.type !== 'extra'; }).map(function (p) {
+      if (p.type === 'ok') return '<span class="ok">' + ch(p.expected) + '</span>';
+      return '<span class="wrong">' + ch(p.expected) + '</span>';
+    }).join('');
+    var wrongCount = parts.filter(function (p) { return p.type !== 'ok'; }).length;
+    return '<div class="stack">' +
+      (typed.trim() ? '<div><div class="back-label">You typed</div><div class="spell" aria-label="' + esc(typed) + '">' + typedLine + '</div></div>' : '') +
+      '<div><div class="back-label">Correct spelling</div><div class="spell" aria-label="' + esc(correct) + '">' + correctLine + '</div></div>' +
+      (typed.trim() ? '<p class="legend">' + plural(wrongCount, 'letter') + ' to fix: red = wrong letter, crossed out = extra letter, empty underline = missing letter.</p>' : '') +
+      '</div>';
+  }
+
+  /* ---------- Review ---------- */
+
+  var session = null;
+  /*
+   * session = {
+   *   s: queue from L.createSession, mode: 'normal' | 'reverse',
+   *   flipped, khmer, prompted: {cardId: true}, total,
+   *   checked: { cardId, typed, correct, at } in reverse mode after "Check"
+   * }
+   */
+
+  function startReview() {
+    var due = L.shuffle(L.dueCards(state.cards, today()));
+    if (!due.length) return;
+    session = {
+      s: L.createSession(due.map(function (c) { return c.id; })),
+      mode: state.settings.reverse ? 'reverse' : 'normal',
+      flipped: false,
+      khmer: false,
+      prompted: {},
+      checked: null,
+      total: due.length
+    };
+    renderReview();
+  }
+
+  function endReview() {
+    session = null;
+    renderReview();
+  }
+
+  function renderReview() {
+    var view = $('#view-review');
+    if (!session) return renderReviewHome(view);
+
+    if (session.checked) return renderReverseResult(view);
+
+    var item = L.sessionCurrent(session.s);
+    while (item && !getCard(item.id)) {      // card was deleted during the session
+      L.sessionSkip(session.s);
+      item = L.sessionCurrent(session.s);
+    }
+    if (!item) return renderSessionDone(view);
+    var card = getCard(item.id);
+
+    view.innerHTML = sessionBarHtml(item) + (session.mode === 'reverse' ? reverseQuestionHtml(card) : flashcardHtml(card));
+
+    if (session.mode === 'reverse') {
+      var input = $('#reverseInput');
+      if (input) input.focus({ preventScroll: true });
+    }
+
+    // Seed cards have no sentence yet: ask for one before reviewing.
+    if (!card.example && !session.prompted[card.id]) {
+      session.prompted[card.id] = true;
+      openCardForm(card, { reminder: true });
+    }
+  }
+
+  function sessionBarHtml(item) {
+    var s = session.s;
+    var done = s.pos;
+    var pct = Math.round((done / s.queue.length) * 100);
+    var left = L.sessionRemaining(s);
+    return '<div class="session-bar">' +
+      '<div class="progress" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="' + s.queue.length + '" aria-valuenow="' + done + '"><div style="width:' + pct + '%"></div></div>' +
+      '<span class="session-count">' + left + ' left' + (item && item.repeat ? ' · repeat' : '') + '</span>' +
+      '<button type="button" class="btn small ghost" data-action="end-review">End</button>' +
+      '</div>';
+  }
+
+  function flashcardHtml(card) {
+    var f = session.flipped;
+    return '<div class="flashcard' + (f ? ' flipped' : '') + '" id="flashcard" role="button" tabindex="0" aria-label="' + (f ? 'Card back. Tap to see the front' : 'Card front. Tap to flip') + '">' +
+      '<div class="flashcard-inner">' +
+        '<div class="face front"' + (f ? ' aria-hidden="true"' : '') + '>' +
+          '<div class="card-word">' + wordHtml(card) + '</div>' +
+          tagsHtml(card) +
+          '<p class="tap-hint">Say the meaning in your head, then tap to flip<span class="kbd-hint"> (Space)</span></p>' +
+        '</div>' +
+        '<div class="face back"' + (f ? '' : ' aria-hidden="true"') + '>' +
+          '<div class="back-word">' + esc(L.formatWord(card)) + ' <span class="badge">Box ' + card.box + '</span></div>' +
+          '<div><div class="back-label">Meaning</div><div class="back-meaning">' + esc(card.meaning) + '</div></div>' +
+          '<div><div class="back-label">My example</div>' + exampleHtml(card) + '</div>' +
+          khmerHtml(card, session.khmer) +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div id="reviewActions">' + reviewActionsHtml() + '</div>';
+  }
+
+  function reviewActionsHtml() {
+    if (!session.flipped) {
+      return '<button type="button" class="btn primary big block" data-action="flip">Show answer</button>';
+    }
+    return '<div class="grade">' +
+      '<button type="button" class="btn bad" data-action="again">Again<kbd class="kbd-hint">1</kbd></button>' +
+      '<button type="button" class="btn good" data-action="gotit">Got it<kbd class="kbd-hint">2</kbd></button>' +
+      '</div>';
+  }
+
+  function flip() {
+    if (!session || session.mode !== 'normal' || session.checked) return;
+    session.flipped = !session.flipped;
+    var el = $('#flashcard');
+    if (!el) return;
+    el.classList.toggle('flipped', session.flipped);
+    el.setAttribute('aria-label', session.flipped ? 'Card back. Tap to see the front' : 'Card front. Tap to flip');
+    var front = $('.face.front', el), back = $('.face.back', el);
+    if (session.flipped) { front.setAttribute('aria-hidden', 'true'); back.removeAttribute('aria-hidden'); }
+    else { back.setAttribute('aria-hidden', 'true'); front.removeAttribute('aria-hidden'); }
+    $('#reviewActions').innerHTML = reviewActionsHtml();
+  }
+
+  // Apply a grade to the current card and move the session on.
+  function gradeCurrent(gotIt) {
+    var item = L.sessionCurrent(session.s);
+    if (!item) return null;
+    var card = getCard(item.id);
+    var updated = L.applyGrade(card, gotIt, today(), { repeat: item.repeat });
+    putCard(updated);
+    markReviewDay();
+    L.sessionAnswer(session.s, gotIt);
+    save();
+    session.flipped = false;
+    session.khmer = false;
+    return { card: updated, repeat: item.repeat };
+  }
+
+  function grade(gotIt) {
+    if (!session || session.mode !== 'normal' || !session.flipped) return;
+    var r = gradeCurrent(gotIt);
+    if (!r) return;
+    if (!gotIt) toast('Back to Box 1. You\'ll see it again at the end.');
+    else if (!r.repeat) toast('Box ' + r.card.box + ' · next review ' + friendlyDate(r.card.nextReview));
+    renderReview();
+  }
+
+  function reverseQuestionHtml(card) {
+    return '<div class="panel">' +
+      '<div><div class="back-label">Meaning</div><div class="reverse-clue">' + esc(L.maskWord(card.meaning, card.word)) + '</div></div>' +
+      (card.partner ? '<p class="muted">Partner word: <b>' + esc(card.partner) + '</b> (type the main word only)</p>' : '') +
+      tagsHtml(card) +
+      '<form id="reverseForm" class="stack" autocomplete="off">' +
+        '<input id="reverseInput" class="answer-input" type="text" aria-label="Type the word" placeholder="Type the word" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">' +
+        '<div class="grade">' +
+          '<button type="button" class="btn" data-action="give-up">Show answer</button>' +
+          '<button type="submit" class="btn primary">Check</button>' +
+        '</div>' +
+      '</form>' +
+    '</div>';
+  }
+
+  function checkReverse(typed) {
+    var item = L.sessionCurrent(session.s);
+    if (!item) return;
+    var card = getCard(item.id);
+    var correct = L.checkSpelling(typed, card.word);
+    gradeCurrent(correct);
+    session.checked = { cardId: card.id, typed: typed, correct: correct, at: Date.now(), repeat: item.repeat };
+    renderReview();
+  }
+
+  function renderReverseResult(view) {
+    var c = session.checked;
+    var card = getCard(c.cardId);
+    if (!card) { session.checked = null; return renderReview(); }
+    var verdict = c.correct
+      ? '<div class="verdict good">Correct!' + (c.repeat ? '' : ' Box ' + card.box + ', next review ' + friendlyDate(card.nextReview)) + '</div>'
+      : '<div class="verdict bad">' + (c.typed.trim() ? 'Not quite' : 'The answer is') + '</div>';
+    view.innerHTML = sessionBarHtml(null) +
+      '<div class="panel">' +
+        verdict +
+        (c.correct
+          ? '<div class="spell"><span class="ok">' + esc(card.word) + '</span></div>'
+          : spellingHtml(c.typed, card.word) + '<p class="muted small">Back to Box 1. You\'ll try it again at the end of this session.</p>') +
+        '<div><div class="back-label">Meaning</div><div>' + esc(card.meaning) + '</div></div>' +
+        '<div><div class="back-label">My example</div>' + exampleHtml(card) + '</div>' +
+        khmerHtml(card, session.khmer) +
+      '</div>' +
+      '<button type="button" class="btn primary big block" id="nextBtn" data-action="next">Next<kbd class="kbd-hint">Enter</kbd></button>';
+    var b = $('#nextBtn');
+    if (b) b.focus({ preventScroll: true });
+  }
+
+  function nextAfterCheck() {
+    if (!session || !session.checked) return;
+    if (Date.now() - session.checked.at < 400) return; // the Enter that pressed "Check"
+    session.checked = null;
+    session.khmer = false;
+    renderReview();
+  }
+
+  function renderSessionDone(view) {
+    var ft = session.s.firstTry;
+    var next = L.nextDueDate(state.cards, today());
+    var dueNow = L.dueCards(state.cards, today()).length;
+    view.innerHTML = '<div class="panel hero">' +
+      '<div class="hero-label">Session done</div>' +
+      '<div class="hero-num">' + session.total + '</div>' +
+      '<div class="hero-label">' + (session.total === 1 ? 'card reviewed' : 'cards reviewed') + '</div>' +
+      '<p style="margin-top:16px">Got it first time: <b>' + ft.gotIt + '</b> · Needed again: <b>' + ft.again + '</b></p>' +
+      '<p class="muted">' + (dueNow ? plural(dueNow, 'card') + ' still due today.' : (next ? 'Next review: ' + friendlyDate(next) + '.' : '')) + '</p>' +
+      '<button type="button" class="btn primary big" data-action="end-review">Done</button>' +
+      '</div>';
+  }
+
+  function renderReviewHome(view) {
+    var t = today();
+    var st = L.computeStats(state.cards, state.reviewDays, t);
+    var next = L.nextDueDate(state.cards, t);
+    var reverse = state.settings.reverse;
+    var nothing = !state.cards.length;
+    view.innerHTML =
+      '<div class="panel hero">' +
+        '<div class="hero-num">' + st.due + '</div>' +
+        '<div class="hero-label">' + (st.due === 1 ? 'card due today' : 'cards due today') + '</div>' +
+        '<div class="segmented" role="group" aria-label="Review mode" style="margin-top:20px">' +
+          '<button type="button" data-action="mode-normal" aria-pressed="' + !reverse + '">Normal</button>' +
+          '<button type="button" data-action="mode-reverse" aria-pressed="' + reverse + '">Reverse</button>' +
+        '</div>' +
+        '<p class="muted small" style="margin-top:8px">' + (reverse
+          ? 'See the meaning, type the word. Spelling is checked.'
+          : 'See the word, recall the meaning, then flip.') + '</p>' +
+        '<button type="button" class="btn primary big" data-action="start-review"' + (st.due ? '' : ' disabled') + '>Review today</button>' +
+        (nothing
+          ? '<p class="muted" style="margin-top:12px">You have no cards. Add some on the Cards tab.</p>'
+          : (!st.due && next ? '<p class="muted" style="margin-top:12px">All done for today. Next review: ' + friendlyDate(next) + '.</p>' : '')) +
+      '</div>' +
+      '<div class="mini-stats">' +
+        '<div><b>' + st.streak + '</b><span>day streak</span></div>' +
+        '<div><b>' + st.total + '</b><span>cards</span></div>' +
+        '<div><b>' + st.noSentence + '</b><span>need a sentence</span></div>' +
+      '</div>';
+  }
+
+  $('#view-review').addEventListener('click', function (e) {
+    var a = e.target.closest('[data-action]');
+    var action = a && a.dataset.action;
+    if (action === 'start-review') return startReview();
+    if (action === 'end-review') return endReview();
+    if (action === 'mode-normal' || action === 'mode-reverse') {
+      state.settings.reverse = action === 'mode-reverse';
+      save();
+      return renderReview();
+    }
+    if (action === 'flip') return flip();
+    if (action === 'again') return grade(false);
+    if (action === 'gotit') return grade(true);
+    if (action === 'give-up') return checkReverse('');
+    if (action === 'next') return nextAfterCheck();
+    if (action === 'toggle-khmer') {
+      session.khmer = !session.khmer;
+      var box = a.parentNode.querySelector('.khmer-box');
+      box.hidden = !session.khmer;
+      a.textContent = session.khmer ? 'Hide Khmer' : 'Show Khmer';
+      a.setAttribute('aria-expanded', String(session.khmer));
+      return;
+    }
+    if (action === 'write-sentence') {
+      var id = session.checked ? session.checked.cardId : (L.sessionCurrent(session.s) || {}).id;
+      var card = id && getCard(id);
+      if (card) openCardForm(card, { reminder: true });
+      return;
+    }
+    if (e.target.closest('#flashcard')) flip();
+  });
+
+  $('#view-review').addEventListener('submit', function (e) {
+    if (e.target.id !== 'reverseForm') return;
+    e.preventDefault();
+    var typed = $('#reverseInput').value;
+    if (!typed.trim()) {
+      toast('Type the word first, or tap "Show answer".');
+      $('#reverseInput').focus();
+      return;
+    }
+    checkReverse(typed);
+  });
+
+  /* ---------- Add / edit card form ---------- */
+
+  var cardDialog = $('#cardDialog');
+  var form = $('#cardForm');
+  var formCtx = null; // { card, reminder, ack, saved }
+
+  function openCardForm(card, opts) {
+    opts = opts || {};
+    formCtx = { card: card, reminder: !!opts.reminder, ack: '', saved: false };
+    form.reset();
+    $('#cardDialogTitle').textContent = card ? (opts.reminder ? 'Add your sentence' : 'Edit card') : 'Add card';
+    $('#sentenceReminder').hidden = !opts.reminder;
+    $('#f-word').value = card ? card.word : '';
+    $('#f-partner').value = card ? card.partner : '';
+    $('#f-meaning').value = card ? card.meaning : '';
+    $('#f-example').value = card ? card.example : '';
+    $('#f-khmer').value = card ? card.khmer : '';
+    $('#f-tags').value = card ? card.tags.join(', ') : '';
+    $('#deleteCardBtn').hidden = !card || opts.reminder;
+    $('#skipSentenceBtn').hidden = !opts.reminder;
+    $('#saveCardBtn').textContent = opts.reminder ? 'Save & continue' : 'Save';
+    $('#formError').hidden = true;
+    $('#exampleWarning').hidden = true;
+    renderTagChips();
+    checkDuplicate();
+    var meta = $('#cardMeta');
+    if (card) {
+      meta.hidden = false;
+      meta.innerHTML = 'Box ' + card.box + ' · next review ' + (L.isDue(card, today()) ? 'due now' : esc(friendlyDate(card.nextReview))) +
+        ' · right ' + card.timesCorrect + ', wrong ' + card.timesWrong + ' · added ' + esc(friendlyDate(card.createdAt));
+    } else {
+      meta.hidden = true;
+    }
+    if (!cardDialog.open) cardDialog.showModal();
+    var focusEl = opts.reminder ? $('#f-example') : $('#f-word');
+    setTimeout(function () { focusEl.focus(); }, 30);
+  }
+
+  function renderTagChips() {
+    var current = L.parseTags($('#f-tags').value).map(function (t) { return t.toLowerCase(); });
+    var tags = L.allTags(state.cards);
+    $('#tagChips').innerHTML = tags.map(function (t) {
+      var on = current.indexOf(t.tag.toLowerCase()) !== -1;
+      return '<button type="button" class="chip" data-tag="' + esc(t.tag) + '" aria-pressed="' + on + '">' + esc(t.tag) + '</button>';
+    }).join('');
+  }
+
+  $('#tagChips').addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip');
+    if (!chip) return;
+    var tag = chip.dataset.tag;
+    var tags = L.parseTags($('#f-tags').value);
+    var i = tags.map(function (t) { return t.toLowerCase(); }).indexOf(tag.toLowerCase());
+    if (i === -1) tags.push(tag); else tags.splice(i, 1);
+    $('#f-tags').value = tags.join(', ');
+    renderTagChips();
+  });
+  $('#f-tags').addEventListener('input', renderTagChips);
+
+  function wordFields() {
+    var w = $('#f-word').value.trim();
+    var partner = $('#f-partner').value.trim();
+    // "adapt (to)" typed in the word box: split it.
+    if (!partner) {
+      var p = L.parseWordField(w);
+      w = p.word; partner = p.partner;
+    }
+    return { word: w, partner: partner };
+  }
+
+  function checkDuplicate() {
+    var w = wordFields().word;
+    var dup = L.findDuplicate(state.cards, w, formCtx && formCtx.card ? formCtx.card.id : null);
+    var el = $('#dupWarning');
+    if (dup) {
+      el.innerHTML = '“' + esc(dup.word) + '” is already in your cards: <i>' + esc(dup.meaning) + '</i>';
+      el.hidden = false;
+    } else {
+      el.hidden = true;
+    }
+    return dup;
+  }
+
+  $('#f-word').addEventListener('input', function () { checkDuplicate(); resetAck(); });
+  $('#f-example').addEventListener('input', function () { $('#exampleWarning').hidden = true; resetAck(); });
+
+  function resetAck() {
+    if (!formCtx) return;
+    formCtx.ack = '';
+    $('#saveCardBtn').textContent = formCtx.reminder ? 'Save & continue' : 'Save';
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('#formError');
+    var wf = wordFields();
+    var fields = {
+      word: wf.word,
+      partner: wf.partner,
+      meaning: $('#f-meaning').value.trim(),
+      example: $('#f-example').value.trim(),
+      khmer: $('#f-khmer').value.trim(),
+      tags: L.parseTags($('#f-tags').value)
+    };
+    var missing = [];
+    if (!fields.word) missing.push('word');
+    if (!fields.meaning) missing.push('meaning');
+    if (formCtx.reminder && !fields.example) missing.push('example sentence (or tap "Skip for now")');
+    if (missing.length) {
+      err.textContent = 'Please fill in the ' + missing.join(' and ') + '.';
+      err.hidden = false;
+      return;
+    }
+    err.hidden = true;
+
+    // Warnings: the first press shows them, a second press saves anyway.
+    var warnings = [];
+    var dup = checkDuplicate();
+    if (dup) warnings.push('dup:' + L.normalize(fields.word));
+    if (!fields.example) {
+      warnings.push('noexample');
+      var ew = $('#exampleWarning');
+      ew.textContent = 'You haven\'t written an example sentence. Press "Save anyway" to save without it, and you\'ll be reminded when you review.';
+      ew.hidden = false;
+    }
+    var sig = warnings.join('|');
+    if (sig && formCtx.ack !== sig) {
+      formCtx.ack = sig;
+      $('#saveCardBtn').textContent = 'Save anyway';
+      if (dup) $('#f-word').focus();
+      return;
+    }
+
+    var isNew = !formCtx.card;
+    var card;
+    if (isNew) {
+      card = L.makeCard(fields, today());
+    } else {
+      card = Object.assign({}, formCtx.card, fields);
+    }
+    putCard(card);
+    formCtx.saved = true;
+    save();
+    toast(isNew ? 'Card added: ' + L.formatWord(card) : 'Saved');
+    cardDialog.close();
+  });
+
+  $('#skipSentenceBtn').addEventListener('click', function () { cardDialog.close(); });
+
+  $('#deleteCardBtn').addEventListener('click', function () {
+    var card = formCtx && formCtx.card;
+    if (!card) return;
+    if (!window.confirm('Delete “' + L.formatWord(card) + '”? This cannot be undone.')) return;
+    state.cards = state.cards.filter(function (c) { return c.id !== card.id; });
+    save();
+    formCtx.saved = true;
+    toast('Deleted ' + L.formatWord(card));
+    cardDialog.close();
+  });
+
+  cardDialog.addEventListener('close', function () {
+    // The close event arrives a moment after close(). If the form was opened again
+    // in between (a quick tap on another card), this event is stale: leave the new form alone.
+    if (cardDialog.open) return;
+    var ctx = formCtx;
+    formCtx = null;
+    if (!ctx) return;
+    if (ctx.reminder) {
+      // Saved: show the card again with its new sentence. Skipped: it's already on screen.
+      if (ctx.saved && currentView === 'review') renderReview();
+    } else {
+      render();
+    }
+  });
+
+  /* ---------- Cards list ---------- */
+
+  var cardFilter = { q: '', tag: '', sort: 'az' };
+  // Select mode: tap cards to pick several, then delete them together.
+  var selected = null;      // null = not selecting; otherwise { id: true } for picked cards
+  var shownIds = [];        // ids in the list as currently filtered
+
+  function startSelecting() {
+    selected = {};
+    document.body.classList.add('selecting');
+    renderCards();
+  }
+
+  function stopSelecting(rerender) {
+    if (!selected) return;
+    selected = null;
+    document.body.classList.remove('selecting');
+    if (rerender !== false && currentView === 'cards') renderCards();
+  }
+
+  function selectedIds() { return selected ? Object.keys(selected) : []; }
+
+  function updateSelectBar() {
+    var bar = $('#selectBar');
+    if (!bar) return;
+    var n = selectedIds().length;
+    var allShown = shownIds.length > 0 && shownIds.every(function (id) { return selected[id]; });
+    $('#selectCount').textContent = n + ' selected';
+    var all = $('#selectAllBtn');
+    all.textContent = allShown ? 'Clear' : 'Select all';
+    all.disabled = !shownIds.length;
+    var del = $('#deleteSelectedBtn');
+    del.disabled = !n;
+    del.textContent = n ? 'Delete ' + n : 'Delete';
+  }
+
+  function deleteSelected() {
+    var ids = selectedIds();
+    if (!ids.length) return;
+    var words = ids.map(function (id) { return getCard(id); }).filter(Boolean).map(L.formatWord);
+    var list = words.slice(0, 6).join(', ') + (words.length > 6 ? ' and ' + (words.length - 6) + ' more' : '');
+    if (!window.confirm('Delete ' + plural(ids.length, 'card') + '?\n\n' + list + '\n\nThis cannot be undone. Export a backup first if you might want them back.')) return;
+    state.cards = L.removeCards(state.cards, ids);
+    save();
+    toast('Deleted ' + plural(ids.length, 'card'));
+    stopSelecting();
+  }
+
+  function renderCards() {
+    var view = $('#view-cards');
+    var tags = L.allTags(state.cards);
+    if (cardFilter.tag && cardFilter.tag !== '__nosentence' &&
+        !tags.some(function (t) { return t.tag.toLowerCase() === cardFilter.tag.toLowerCase(); })) {
+      cardFilter.tag = '';
+    }
+    var noSentence = state.cards.filter(function (c) { return !c.example; }).length;
+    view.innerHTML =
+      '<div class="toolbar">' +
+        '<input type="search" id="cardSearch" placeholder="Search cards" aria-label="Search words or meanings" value="' + esc(cardFilter.q) + '" autocapitalize="off">' +
+        '<button type="button" class="btn" data-action="select-mode" aria-pressed="' + !!selected + '">' + (selected ? 'Done' : 'Select') + '</button>' +
+        '<button type="button" class="btn primary" data-action="add-card">+ Add</button>' +
+      '</div>' +
+      '<div class="filters">' +
+        '<select id="cardTag" aria-label="Filter by tag">' +
+          '<option value="">All tags</option>' +
+          tags.map(function (t) {
+            return '<option value="' + esc(t.tag) + '"' + (cardFilter.tag === t.tag ? ' selected' : '') + '>' + esc(t.tag) + ' (' + t.count + ')</option>';
+          }).join('') +
+          '<option value="__nosentence"' + (cardFilter.tag === '__nosentence' ? ' selected' : '') + '>Needs a sentence (' + noSentence + ')</option>' +
+        '</select>' +
+        '<select id="cardSort" aria-label="Sort cards">' +
+          [['az', 'A–Z'], ['newest', 'Newest first'], ['due', 'Due soonest'], ['box', 'Lowest box']].map(function (o) {
+            return '<option value="' + o[0] + '"' + (cardFilter.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') +
+        '</select>' +
+      '</div>' +
+      '<p class="muted small" id="cardCount"></p>' +
+      '<ul class="card-list" id="cardList"></ul>' +
+      '<div class="panel">' +
+        '<h3>Import and backup</h3>' +
+        '<div class="data-actions">' +
+          '<button type="button" class="btn" data-action="bulk">Bulk import</button>' +
+          '<button type="button" class="btn" data-action="export">Export backup</button>' +
+          '<button type="button" class="btn" data-action="import">Import backup</button>' +
+        '</div>' +
+        '<p class="muted small">Your cards are saved in this browser on this device only. Export a backup now and then, and import it to move your cards to another phone or browser.</p>' +
+      '</div>' +
+      (selected
+        ? '<div class="select-bar" id="selectBar" role="region" aria-label="Selected cards">' +
+            '<button type="button" class="icon-btn" data-action="select-cancel" aria-label="Stop selecting">' +
+              '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+            '<span class="select-count" id="selectCount" aria-live="polite">0 selected</span>' +
+            '<button type="button" class="btn small" id="selectAllBtn" data-action="select-all">Select all</button>' +
+            '<button type="button" class="btn small danger" id="deleteSelectedBtn" data-action="delete-selected" disabled>Delete</button>' +
+          '</div>'
+        : '');
+    renderCardList();
+  }
+
+  function renderCardList() {
+    var t = today();
+    var q = L.normalize(cardFilter.q);
+    var list = state.cards.filter(function (c) {
+      if (cardFilter.tag === '__nosentence') { if (c.example) return false; }
+      else if (cardFilter.tag && !L.hasTag(c, cardFilter.tag)) return false;
+      if (!q) return true;
+      return [c.word, c.partner, c.meaning, c.example, c.khmer].some(function (f) {
+        return L.normalize(f).indexOf(q) !== -1;
+      });
+    });
+    var byWord = function (a, b) { return a.word.localeCompare(b.word, 'en', { sensitivity: 'base' }); };
+    var sorters = {
+      az: byWord,
+      newest: function (a, b) { return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0; },
+      due: function (a, b) { return a.nextReview < b.nextReview ? -1 : a.nextReview > b.nextReview ? 1 : byWord(a, b); },
+      box: function (a, b) { return a.box - b.box || byWord(a, b); }
+    };
+    list.sort(sorters[cardFilter.sort] || byWord);
+
+    shownIds = list.map(function (c) { return c.id; });
+    if (selected) {
+      // Never delete cards that are hidden by the search or filter.
+      var shown = {};
+      shownIds.forEach(function (id) { shown[id] = true; });
+      Object.keys(selected).forEach(function (id) { if (!shown[id]) delete selected[id]; });
+      updateSelectBar();
+    }
+
+    $('#cardCount').textContent = list.length === state.cards.length
+      ? plural(state.cards.length, 'card')
+      : list.length + ' of ' + plural(state.cards.length, 'card');
+
+    var ul = $('#cardList');
+    if (!list.length) {
+      ul.innerHTML = '<li class="empty-state">' + (state.cards.length ? 'No cards match.' : 'No cards yet. Tap “+ Add” or use Bulk import.') + '</li>';
+      return;
+    }
+    ul.innerHTML = list.map(function (c) {
+      var due = L.isDue(c, t);
+      var on = !!(selected && selected[c.id]);
+      return '<li><button type="button" class="card-item' + (selected ? ' selecting' : '') + (on ? ' checked' : '') + '" data-id="' + esc(c.id) + '"' +
+          (selected ? ' role="checkbox" aria-checked="' + on + '"' : '') + '>' +
+        (selected ? '<span class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '') +
+        '<span class="card-item-body">' +
+        '<span class="card-item-top"><span class="card-item-word">' + esc(L.formatWord(c)) + '</span></span>' +
+        '<span class="card-item-meaning">' + esc(c.meaning) + '</span>' +
+        '<span class="card-item-badges">' +
+          '<span class="badge">Box ' + c.box + '</span>' +
+          (due ? '<span class="badge due">Due today</span>' : '<span class="badge">Next: ' + esc(friendlyDate(c.nextReview)) + '</span>') +
+          (c.example ? '' : '<span class="badge warn">Needs sentence</span>') +
+          c.tags.map(function (tag) { return '<span class="badge">' + esc(tag) + '</span>'; }).join('') +
+        '</span>' +
+        '</span>' +
+      '</button></li>';
+    }).join('');
+  }
+
+  $('#view-cards').addEventListener('input', function (e) {
+    if (e.target.id === 'cardSearch') { cardFilter.q = e.target.value; renderCardList(); }
+  });
+  $('#view-cards').addEventListener('change', function (e) {
+    if (e.target.id === 'cardTag') { cardFilter.tag = e.target.value; renderCardList(); }
+    if (e.target.id === 'cardSort') { cardFilter.sort = e.target.value; renderCardList(); }
+  });
+  $('#view-cards').addEventListener('click', function (e) {
+    var item = e.target.closest('.card-item');
+    if (item && selected) {
+      var id = item.dataset.id;
+      if (selected[id]) delete selected[id]; else selected[id] = true;
+      item.classList.toggle('checked', !!selected[id]);
+      item.setAttribute('aria-checked', String(!!selected[id]));
+      updateSelectBar();
+      return;
+    }
+    if (item) { openCardForm(getCard(item.dataset.id)); return; }
+    var a = e.target.closest('[data-action]');
+    if (!a) return;
+    if (a.dataset.action === 'select-mode') { if (selected) stopSelecting(); else startSelecting(); }
+    if (a.dataset.action === 'select-cancel') stopSelecting();
+    if (a.dataset.action === 'select-all') {
+      var allShown = shownIds.length && shownIds.every(function (sid) { return selected[sid]; });
+      if (allShown) selected = {};
+      else shownIds.forEach(function (sid) { selected[sid] = true; });
+      renderCardList();
+    }
+    if (a.dataset.action === 'delete-selected') deleteSelected();
+    if (a.dataset.action === 'add-card') openCardForm(null);
+    if (a.dataset.action === 'bulk') openBulk();
+    if (a.dataset.action === 'export') exportBackup();
+    if (a.dataset.action === 'import') $('#backupFile').click();
+  });
+
+  /* ---------- Bulk import ---------- */
+
+  var bulkDialog = $('#bulkDialog');
+  var bulkResult = null;
+
+  function openBulk() {
+    $('#bulkText').value = '';
+    $('#bulkTags').value = '';
+    updateBulkPreview();
+    bulkDialog.showModal();
+    setTimeout(function () { $('#bulkText').focus(); }, 30);
+  }
+
+  function updateBulkPreview() {
+    var text = $('#bulkText').value;
+    bulkResult = L.parseBulk(text, state.cards, L.parseTags($('#bulkTags').value), today());
+    var r = bulkResult;
+    var el = $('#bulkPreview');
+    var list = function (items, fn) {
+      return '<ul>' + items.slice(0, 8).map(fn).join('') + (items.length > 8 ? '<li>… and ' + (items.length - 8) + ' more</li>' : '') + '</ul>';
+    };
+    var tagText = function (tags) { return tags.length ? tags.map(esc).join(', ') : '(none)'; };
+    if (!text.trim()) {
+      el.innerHTML = '';
+    } else {
+      var html = '<b>' + plural(r.cards.length, 'new card') + ' · ' + r.updates.length + ' to update</b>';
+      if (r.updates.length) {
+        html += '<p>Cards you already have will be updated. Your progress, example sentences and Khmer stay the same:</p>' +
+          list(r.updates, function (u) {
+            var parts = [];
+            if (u.changes.indexOf('meaning') !== -1) parts.push('meaning → “' + esc(u.card.meaning) + '”');
+            if (u.changes.indexOf('partner') !== -1) parts.push('partner → ' + esc(u.card.partner));
+            if (u.changes.indexOf('tags') !== -1) parts.push('tags ' + tagText(u.previous.tags) + ' → ' + tagText(u.card.tags));
+            return '<li><b>' + esc(L.formatWord(u.previous)) + '</b>: ' + parts.join('; ') + '</li>';
+          });
+      }
+      if (r.unchanged.length) {
+        html += '<p>' + plural(r.unchanged.length, 'word') + ' already up to date: ' +
+          r.unchanged.slice(0, 12).map(function (u) { return esc(u.word); }).join(', ') + (r.unchanged.length > 12 ? ', …' : '') + '</p>';
+      }
+      if (r.repeats.length) {
+        html += '<p>On more than one line (the last line is used):</p>' +
+          list(r.repeats, function (x) { return '<li>' + esc(x.word) + ': line ' + x.line + ' replaced by line ' + x.usedLine + '</li>'; });
+      }
+      if (r.errors.length) {
+        html += '<p>' + plural(r.errors.length, 'line') + ' not understood:</p>' +
+          list(r.errors, function (er) { return '<li>Line ' + er.line + ': ' + esc(er.text) + ' (' + esc(er.reason) + ')</li>'; });
+      }
+      el.innerHTML = html;
+    }
+    var btn = $('#bulkImportBtn');
+    var n = r.cards.length, u = r.updates.length;
+    btn.disabled = !n && !u;
+    btn.textContent = n && u ? 'Add ' + n + ', update ' + u
+      : n ? 'Import ' + plural(n, 'card')
+      : u ? 'Update ' + plural(u, 'card')
+      : 'Import';
+  }
+
+  $('#bulkText').addEventListener('input', updateBulkPreview);
+  $('#bulkTags').addEventListener('input', updateBulkPreview);
+
+  $('#bulkForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    updateBulkPreview();
+    var r = bulkResult;
+    if (!r || (!r.cards.length && !r.updates.length)) return;
+    r.cards.forEach(function (c) { state.cards.push(c); });
+    r.updates.forEach(function (u) { putCard(u.card); });
+    save();
+    var msg = [];
+    if (r.cards.length) msg.push('Added ' + plural(r.cards.length, 'card'));
+    if (r.updates.length) msg.push((msg.length ? 'updated ' : 'Updated ') + plural(r.updates.length, 'card'));
+    toast(msg.join(', ') + '.');
+    bulkDialog.close();
+    render();
+  });
+
+  /* ---------- Backup export / import ---------- */
+
+  function exportBackup() {
+    var blob = new Blob([L.makeBackup(state)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'ielts-flashcards-backup-' + today() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('Backup saved: ' + plural(state.cards.length, 'card'));
+  }
+
+  var restoreDialog = $('#restoreDialog');
+  var pendingRestore = null;
+
+  $('#backupFile').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        pendingRestore = L.readBackup(String(reader.result), today());
+      } catch (err) {
+        toast(err.message);
+        return;
+      }
+      var r = pendingRestore;
+      var newOnes = L.mergeCards(state.cards, r.cards).added;
+      $('#restoreSummary').innerHTML = 'This file has <b>' + plural(r.cards.length, 'card') + '</b>' +
+        (r.skipped ? ' (' + r.skipped + ' broken ' + (r.skipped === 1 ? 'entry' : 'entries') + ' ignored)' : '') + '. ' +
+        plural(newOnes, 'of them is', 'of them are') + ' not in your cards yet.' +
+        '<br><span class="muted small">You have ' + plural(state.cards.length, 'card') + ' now.</span>';
+      $('#restoreMergeBtn').disabled = !newOnes;
+      $('#restoreReplaceBtn').disabled = !r.cards.length;
+      restoreDialog.showModal();
+    };
+    reader.onerror = function () { toast('Could not read that file.'); };
+    reader.readAsText(file);
+  });
+
+  $('#restoreMergeBtn').addEventListener('click', function () {
+    if (!pendingRestore) return;
+    var m = L.mergeCards(state.cards, pendingRestore.cards);
+    state.cards = m.cards;
+    state.reviewDays = L.mergeDays(state.reviewDays, pendingRestore.reviewDays);
+    save();
+    toast('Added ' + plural(m.added, 'card') + (m.skipped ? ', skipped ' + m.skipped + ' you already have' : ''));
+    pendingRestore = null;
+    restoreDialog.close();
+    render();
+  });
+
+  $('#restoreReplaceBtn').addEventListener('click', function () {
+    if (!pendingRestore) return;
+    if (!window.confirm('Replace all ' + plural(state.cards.length, 'card') + ' with the ' + pendingRestore.cards.length + ' in this file? Your current cards and progress will be gone.')) return;
+    var backup = L.normalizeState({
+      cards: pendingRestore.cards,
+      reviewDays: pendingRestore.reviewDays,
+      quizHistory: pendingRestore.quizHistory,
+      settings: state.settings
+    }, today());
+    state.cards = backup.cards;
+    state.reviewDays = backup.reviewDays;
+    state.quizHistory = backup.quizHistory;
+    session = null;
+    quiz = null;
+    save();
+    toast('Restored ' + plural(state.cards.length, 'card'));
+    pendingRestore = null;
+    restoreDialog.close();
+    render();
+  });
+
+  /* ---------- Quiz ---------- */
+
+  var quiz = null;
+  // quiz = { questions, index, answers: [{typed, correct}], checkedAt, tag, finished }
+
+  function quizTagChoice() {
+    var tags = L.allTags(state.cards);
+    var want = state.settings.quizTag;
+    if (want === '') return '';
+    if (want && tags.some(function (t) { return t.tag === want; })) return want;
+    var w1 = tags.filter(function (t) { return t.tag.toLowerCase() === L.SEED_TAG; })[0];
+    return w1 ? w1.tag : '';
+  }
+
+  function quizPool(tag) {
+    return tag ? state.cards.filter(function (c) { return L.hasTag(c, tag); }) : state.cards;
+  }
+
+  function renderQuiz() {
+    var view = $('#view-quiz');
+    if (!quiz) return renderQuizSetup(view);
+    if (quiz.finished) return renderQuizScore(view);
+    var q = quiz.questions[quiz.index];
+    var ans = quiz.answers[quiz.index];
+    var n = quiz.questions.length;
+    var pct = Math.round((quiz.index / n) * 100);
+    var html = '<div class="session-bar">' +
+      '<div class="progress" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + quiz.index + '"><div style="width:' + pct + '%"></div></div>' +
+      '<span class="session-count">Question ' + (quiz.index + 1) + ' of ' + n + '</span>' +
+      '<button type="button" class="btn small ghost" data-action="quit-quiz">End</button>' +
+      '</div><div class="panel">';
+
+    if (q.type === 'sentence') {
+      var filled = ans ? '<span class="gap">' + esc(q.answer) + '</span>' : '<span class="gap blank" aria-label="blank">____</span>';
+      html += '<div class="back-label">Fill the gap</div>' +
+        '<p class="gap-sentence">' + esc(q.before) + filled + esc(q.after) + '</p>' +
+        '<p class="muted">Meaning: ' + esc(q.hint) + '</p>' +
+        (q.inflected && !ans ? '<p class="muted small">Write the word in the form that fits the sentence.</p>' : '');
+    } else {
+      html += '<div class="back-label">Which word means…</div>' +
+        '<p class="reverse-clue">' + esc(q.clue) + '</p>' +
+        (q.partner ? '<p class="muted">Partner word: <b>' + esc(q.partner) + '</b></p>' : '') +
+        '<p class="muted small">No example sentence for this card yet, so the meaning is the clue.</p>';
+    }
+
+    if (!ans) {
+      html += '<form id="quizForm" class="stack" autocomplete="off">' +
+        '<input id="quizInput" class="answer-input" type="text" aria-label="Your answer" placeholder="Type the missing word" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">' +
+        '<div class="grade">' +
+          '<button type="button" class="btn" data-action="quiz-skip">I don\'t know</button>' +
+          '<button type="submit" class="btn primary">Check</button>' +
+        '</div></form></div>';
+    } else {
+      html += (ans.correct
+          ? '<div class="verdict good">Correct!</div>'
+          : '<div class="verdict bad">' + (ans.typed.trim() ? 'Not quite' : 'The answer is') + '</div>' + spellingHtml(ans.typed, q.answer)) +
+        '</div>' +
+        '<button type="button" class="btn primary big block" id="quizNext" data-action="quiz-next">' +
+          (quiz.index + 1 < n ? 'Next' : 'See my score') + '<kbd class="kbd-hint">Enter</kbd></button>';
+    }
+    view.innerHTML = html;
+    var focusEl = ans ? $('#quizNext') : $('#quizInput');
+    if (focusEl) focusEl.focus({ preventScroll: true });
+  }
+
+  function renderQuizSetup(view) {
+    var tags = L.allTags(state.cards);
+    var tag = quizTagChoice();
+    var count = state.settings.quizCount === 10 ? 10 : 5;
+    var pool = quizPool(tag);
+    var withSentence = pool.filter(function (c) { return L.buildQuizQuestion(c).type === 'sentence'; }).length;
+    var info;
+    if (!pool.length) info = 'No cards here yet.';
+    else {
+      info = pool.length < count
+        ? 'Only ' + plural(pool.length, 'card') + ' in this tag, so the quiz will have ' + pool.length + ' questions. '
+        : '';
+      info += withSentence === pool.length
+        ? 'Every card has a gap-fill sentence.'
+        : withSentence + ' of ' + pool.length + ' cards have a sentence with the word in it. The others use the meaning as the clue.';
+    }
+    var hist = state.quizHistory.slice(-5).reverse();
+    view.innerHTML =
+      '<div class="panel">' +
+        '<h2>Quiz</h2>' +
+        '<p class="muted">Gap-fill test from your own example sentences, for your Saturday test. Quizzes don\'t change your review boxes.</p>' +
+        '<div class="field"><label for="quizTag">Tag</label>' +
+          '<select id="quizTag">' +
+            '<option value=""' + (tag === '' ? ' selected' : '') + '>All cards (' + state.cards.length + ')</option>' +
+            tags.map(function (t) {
+              return '<option value="' + esc(t.tag) + '"' + (t.tag === tag ? ' selected' : '') + '>' + esc(t.tag) + ' (' + t.count + ')</option>';
+            }).join('') +
+          '</select></div>' +
+        '<div class="field"><span id="quizCountLabel" style="font-weight:650;font-size:.95rem">Number of questions</span>' +
+          '<div class="segmented" role="group" aria-labelledby="quizCountLabel">' +
+            '<button type="button" data-action="quiz-count" data-count="5" aria-pressed="' + (count === 5) + '">5</button>' +
+            '<button type="button" data-action="quiz-count" data-count="10" aria-pressed="' + (count === 10) + '">10</button>' +
+          '</div></div>' +
+        '<p class="muted small">' + esc(info) + '</p>' +
+        '<button type="button" class="btn primary big block" data-action="start-quiz"' + (pool.length ? '' : ' disabled') + '>Start quiz</button>' +
+      '</div>' +
+      (hist.length ? '<div class="panel"><h3>Recent scores</h3><ul class="result-list">' + hist.map(function (h) {
+        return '<li><span><b>' + h.score + '/' + h.total + '</b> · ' + esc(h.tag || 'All cards') + '</span><span class="muted small">' + esc(friendlyDate(h.date)) + '</span></li>';
+      }).join('') + '</ul></div>' : '');
+  }
+
+  function startQuiz(questions, tag) {
+    var t = tag === undefined ? quizTagChoice() : tag;
+    var count = state.settings.quizCount === 10 ? 10 : 5;
+    var qs = questions || L.buildQuiz(state.cards, t, count);
+    if (!qs.length) return;
+    quiz = { questions: qs, index: 0, answers: [], checkedAt: 0, tag: t, finished: false };
+    renderQuiz();
+  }
+
+  function answerQuiz(typed) {
+    var q = quiz.questions[quiz.index];
+    quiz.answers[quiz.index] = { typed: typed, correct: L.checkSpelling(typed, q.answer) };
+    quiz.checkedAt = Date.now();
+    renderQuiz();
+  }
+
+  function nextQuiz() {
+    if (!quiz || !quiz.answers[quiz.index]) return;
+    if (Date.now() - quiz.checkedAt < 400) return;
+    if (quiz.index + 1 < quiz.questions.length) {
+      quiz.index++;
+    } else {
+      quiz.finished = true;
+      quiz.date = today();
+      var score = quiz.answers.filter(function (a) { return a.correct; }).length;
+      state.quizHistory.push({ date: today(), tag: quiz.tag, score: score, total: quiz.questions.length });
+      state.quizHistory = state.quizHistory.slice(-20);
+      save();
+    }
+    renderQuiz();
+  }
+
+  function renderQuizScore(view) {
+    var n = quiz.questions.length;
+    var score = quiz.answers.filter(function (a) { return a.correct; }).length;
+    var pct = Math.round((score / n) * 100);
+    var msg = pct === 100 ? 'Perfect score!' : pct >= 80 ? 'Great work.' : pct >= 50 ? 'Good effort. Review the ones you missed.' : 'Keep practising. Review the ones you missed.';
+    view.innerHTML =
+      '<div class="panel">' +
+        '<div class="hero-label" style="text-align:center">Your score' + (quiz.tag ? ' · ' + esc(quiz.tag) : '') + '</div>' +
+        '<div class="score-big">' + score + '/' + n + '</div>' +
+        '<p style="text-align:center" class="muted">' + pct + '% · ' + msg + '</p>' +
+        '<button type="button" class="btn block" id="copyResultBtn" data-action="copy-result">Copy result</button>' +
+        '<textarea id="quizResultText" class="result-text" rows="6" readonly aria-label="Quiz result as text" hidden></textarea>' +
+      '</div>' +
+      '<div class="panel"><h3>Answers</h3><ul class="result-list">' +
+        quiz.questions.map(function (q, i) {
+          var a = quiz.answers[i];
+          var clue = q.type === 'sentence'
+            ? esc(q.before) + '<b>' + esc(q.answer) + '</b>' + esc(q.after)
+            : esc(q.meaning || q.clue) + ' → <b>' + esc(q.answer) + '</b>';
+          return '<li><span class="mark ' + (a.correct ? 'good' : 'bad') + '">' + (a.correct ? '✓ Right' : '✗ Wrong') + '</span>' +
+            '<span>' + clue + '</span>' +
+            (a.correct ? '' : '<span class="muted small">You wrote: ' + (a.typed.trim() ? esc(a.typed) : '(nothing)') + '</span>') +
+            '</li>';
+        }).join('') +
+      '</ul></div>' +
+      '<div class="grade">' +
+        '<button type="button" class="btn" data-action="retry-quiz">Same cards again</button>' +
+        '<button type="button" class="btn primary" data-action="new-quiz">New quiz</button>' +
+      '</div>';
+  }
+
+  // Copy text to the clipboard. Resolves true when it worked.
+  function copyText(text) {
+    var fallback = function () {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      return ok;
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, fallback);
+    }
+    return Promise.resolve(fallback());
+  }
+
+  function copyQuizResult() {
+    var text = L.formatQuizResult({ date: quiz.date || today(), tag: quiz.tag, questions: quiz.questions, answers: quiz.answers });
+    var box = $('#quizResultText');
+    copyText(text).then(function (ok) {
+      if (ok) {
+        toast('Result copied');
+        var b = $('#copyResultBtn');
+        if (b) {
+          b.textContent = 'Copied ✓';
+          setTimeout(function () { if (document.body.contains(b)) b.textContent = 'Copy result'; }, 2000);
+        }
+      } else if (box) {
+        // Clipboard blocked: show the text so it can be copied by hand
+        box.value = text;
+        box.hidden = false;
+        box.focus();
+        box.select();
+        toast('Could not copy automatically. Select the text below and copy it.');
+      }
+    });
+  }
+
+  $('#view-quiz').addEventListener('click', function (e) {
+    var a = e.target.closest('[data-action]');
+    if (!a) return;
+    var action = a.dataset.action;
+    if (action === 'copy-result') {
+      copyQuizResult();
+    } else if (action === 'quiz-count') {
+      state.settings.quizCount = Number(a.dataset.count);
+      save();
+      renderQuiz();
+    } else if (action === 'start-quiz') {
+      startQuiz();
+    } else if (action === 'quit-quiz') {
+      quiz = null; renderQuiz();
+    } else if (action === 'quiz-skip') {
+      answerQuiz('');
+    } else if (action === 'quiz-next') {
+      nextQuiz();
+    } else if (action === 'retry-quiz') {
+      var again = L.shuffle(quiz.questions.map(function (q) { return getCard(q.cardId); }).filter(Boolean)).map(L.buildQuizQuestion);
+      startQuiz(again, quiz.tag);
+    } else if (action === 'new-quiz') {
+      quiz = null; renderQuiz();
+    }
+  });
+
+  $('#view-quiz').addEventListener('change', function (e) {
+    if (e.target.id === 'quizTag') {
+      state.settings.quizTag = e.target.value;
+      save();
+      renderQuiz();
+    }
+  });
+
+  $('#view-quiz').addEventListener('submit', function (e) {
+    if (e.target.id !== 'quizForm') return;
+    e.preventDefault();
+    var typed = $('#quizInput').value;
+    if (!typed.trim()) {
+      toast('Type your answer, or tap "I don\'t know".');
+      $('#quizInput').focus();
+      return;
+    }
+    answerQuiz(typed);
+  });
+
+  /* ---------- Stats ---------- */
+
+  function renderStats() {
+    var t = today();
+    var st = L.computeStats(state.cards, state.reviewDays, t);
+    var max = Math.max.apply(null, [1, st.boxes[1], st.boxes[2], st.boxes[3], st.boxes[4], st.boxes[5]]);
+    var every = { 1: 'every day', 2: 'every 2 days', 3: 'every 4 days', 4: 'every 7 days', 5: 'every 14 days' };
+    var hist = state.quizHistory.slice(-10).reverse();
+    $('#view-stats').innerHTML =
+      '<div class="tiles">' +
+        '<div class="tile"><b>' + st.total + '</b><span>Total cards</span></div>' +
+        '<div class="tile"><b>' + st.due + '</b><span>Due today</span></div>' +
+        '<div class="tile"><b>' + st.streak + '</b><span>Day streak' + (st.streak && !st.reviewedToday ? ' · review today to keep it' : '') + '</span></div>' +
+        '<div class="tile"><b>' + (st.accuracy == null ? '–' : st.accuracy + '%') + '</b><span>Accuracy</span></div>' +
+      '</div>' +
+      '<div class="panel">' +
+        '<h3>Cards in each box</h3>' +
+        '<ul class="box-chart">' + [1, 2, 3, 4, 5].map(function (b) {
+          var n = st.boxes[b];
+          var w = n ? Math.max(2, Math.round((n / max) * 100)) : 0;
+          return '<li class="box-row" title="Box ' + b + ': ' + plural(n, 'card') + ', reviewed ' + every[b] + '">' +
+            '<span class="lbl">Box ' + b + '<small>' + every[b] + '</small></span>' +
+            '<span class="box-track"><span class="box-fill" style="display:block;width:' + w + '%"></span></span>' +
+            '<span class="val">' + n + '</span>' +
+          '</li>';
+        }).join('') + '</ul>' +
+        '<p class="muted small">Cards move up a box each time you get them right, and back to Box 1 when you press “Again”.</p>' +
+      '</div>' +
+      '<div class="panel">' +
+        '<h3>Details</h3>' +
+        '<p>Right answers: <b>' + st.correct + '</b> · Wrong answers: <b>' + st.wrong + '</b></p>' +
+        '<p class="muted small">Accuracy counts the first answer for each card in a review session (repeats after “Again” are practice).</p>' +
+        '<p>Reviewed today: <b>' + (st.reviewedToday ? 'yes' : 'not yet') + '</b></p>' +
+        '<p>Cards that need your own sentence: <b>' + st.noSentence + '</b></p>' +
+      '</div>' +
+      (hist.length ? '<div class="panel"><h3>Recent quiz scores</h3><ul class="result-list">' + hist.map(function (h) {
+        return '<li><span><b>' + h.score + '/' + h.total + '</b> · ' + esc(h.tag || 'All cards') + '</span><span class="muted small">' + esc(friendlyDate(h.date)) + '</span></li>';
+      }).join('') + '</ul></div>' : '');
+  }
+
+  /* ---------- Dialog close buttons ---------- */
+
+  $$('[data-close]').forEach(function (b) {
+    b.addEventListener('click', function () { b.closest('dialog').close(); });
+  });
+  // Tap on the dark backdrop closes a dialog.
+  $$('dialog').forEach(function (d) {
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+  });
+
+  /* ---------- Keyboard ---------- */
+
+  document.addEventListener('keydown', function (e) {
+    if (document.querySelector('dialog[open]')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape' && selected && currentView === 'cards') { stopSelecting(); return; }
+    var tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+
+    if (currentView === 'review' && session) {
+      if (session.checked) {
+        if (e.key === 'Enter') { e.preventDefault(); nextAfterCheck(); }
+        return;
+      }
+      if (session.mode !== 'normal' || !L.sessionCurrent(session.s)) return;
+      if (e.key === ' ' || e.key === 'Spacebar' || (e.key === 'Enter' && !session.flipped)) {
+        e.preventDefault();
+        flip();
+      } else if (session.flipped && (e.key === '1' || e.key === 'ArrowLeft')) {
+        e.preventDefault();
+        grade(false);
+      } else if (session.flipped && (e.key === '2' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        grade(true);
+      }
+    } else if (currentView === 'quiz' && quiz && !quiz.finished && quiz.answers[quiz.index] && e.key === 'Enter') {
+      e.preventDefault();
+      nextQuiz();
+    }
+  });
+
+  /* ---------- New day while the app is open ---------- */
+
+  var lastDay = today();
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    if (today() !== lastDay) {
+      lastDay = today();
+      if (!session && !quiz) render();
+    }
+  });
+
+  /* ---------- Offline support when served over http(s) ---------- */
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* offline cache is optional */ });
+    });
+  }
+
+  render();
+})();

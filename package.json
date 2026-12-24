@@ -1,0 +1,11 @@
+{
+  "name": "ielts-flashcards",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline flashcard web app for IELTS vocabulary (Leitner spaced repetition).",
+  "scripts": {
+    "test": "node --test tests/logic.test.js tests/storage.test.js",
+    "test:browser": "node tests/browser.test.mjs",
+    "start": "node scripts/serve.mjs 8080"
+  }
+}

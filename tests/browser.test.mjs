@@ -192,6 +192,10 @@ async function run() {
     check('home shows 21 due', await page.eval(`return t.text('.hero-num')`) === '21');
 
     console.log('\nReview (normal mode)');
+    check('"ask for a sentence" switch is off by default', await page.eval(`return t.$('#askSentence') && !t.$('#askSentence').checked && t.data().settings.askSentence === false`));
+    // Turn it on for this session so the reminder flow is tested too
+    await page.eval(`t.click('#askSentence')`);
+    check('switch turned on is saved', await page.eval(`return t.data().settings.askSentence === true`));
     await page.eval(`t.click('[data-action="mode-normal"]'); t.click('[data-action="start-review"]')`);
     // Cards come in random order: handle the sentence reminder whenever it shows.
     const current = async () => page.eval(`return document.querySelector('.back-word')?.textContent.replace(/ Box \\d$/, '').replace(/ \\(.*\\)$/, '').trim()`);
@@ -325,6 +329,49 @@ async function run() {
     check('the week 1 card was not touched', await page.eval(`return t.card('rapidly').nextReview === t.today()`));
     await page.eval(`t.$('#reviewTag').value = ''; t.$('#reviewTag').dispatchEvent(new Event('change', { bubbles: true }))`);
     check('back to "All tags"', await page.eval(`return t.text('.hero-num') === '1' && t.data().settings.reviewTag === ''`));
+
+    console.log('\nSkip to the next word');
+    await page.eval(`t.click('#askSentence')`);
+    check('"ask for a sentence" switched off', await page.eval(`return t.data().settings.askSentence === false && !t.$('#askSentence').checked`));
+    // Due now: rapidly, hardy, humble. hardy and humble have no sentence.
+    await page.eval(`const d = t.data(); d.cards.forEach(c => { c.nextReview = ['rapidly', 'hardy', 'humble'].includes(c.word) ? t.today() : t.plus(1); });
+      d.cards.find(c => c.word === 'hardy').example = ''; d.cards.find(c => c.word === 'humble').example = '';
+      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
+    await page.reload();
+    check('switch stays off after reload', await page.eval(`return !t.$('#askSentence').checked`));
+    await page.eval(`t.click('[data-action="mode-normal"]'); t.click('[data-action="start-review"]')`);
+    await sleep(150);
+    check('no sentence pop-up when the switch is off', await page.eval(`return !t.$('#cardDialog').open && !!t.$('#flashcard')`));
+    check('Skip button next to End', await page.eval(`const b = t.$('[data-action="skip-card"]'); return !!b && b.nextElementSibling.dataset.action === 'end-review'`));
+    await page.shot('19-skip-front');
+    const cardWord = () => page.eval(`return t.text('.card-word').replace(/ \\(.*\\)$/, '').trim()`);
+    const skipped1 = await cardWord();
+    const before1 = await page.eval(`return JSON.stringify(t.card(${JSON.stringify(skipped1)}))`);
+    await page.eval(`t.click('[data-action="skip-card"]')`);
+    check('Skip on the front goes to the next word', await page.eval(`return t.text('.session-count') === '2 left' && !t.$('#flashcard').classList.contains('flipped')`) && (await cardWord()) !== skipped1);
+    check('skipped card not graded (box and date unchanged)', await page.eval(`return JSON.stringify(t.card(${JSON.stringify(skipped1)}))`) === before1);
+    // Skip from the back too, using the S key
+    const skipped2 = await cardWord();
+    await page.eval(`t.key(' ')`);
+    await sleep(450);
+    await page.shot('20-skip-back');
+    await page.eval(`t.key('s')`);
+    check('S key skips from the back of the card', await page.eval(`return t.text('.session-count') === '1 left' && !t.$('#flashcard').classList.contains('flipped')`));
+    const last = await cardWord();
+    await page.eval(`t.key(' '); t.key('2')`);
+    check('session done shows "Skipped: 2"', await page.eval(`return t.text('.hero-label') === 'Session done' && t.text('#view-review .hero').includes('Skipped: 2')`),
+      await page.eval(`return t.text('#view-review .hero')`));
+    check('skipped cards are still due', await page.eval(`return [${JSON.stringify(skipped1)}, ${JSON.stringify(skipped2)}].every(w => t.card(w).nextReview === t.today())`));
+    check('the graded card moved on', await page.eval(`return t.card(${JSON.stringify(last)}).nextReview !== t.today()`));
+    await page.eval(`t.click('[data-action="end-review"]')`);
+    check('home shows the 2 skipped cards due', await page.eval(`return t.text('.hero-num') === '2'`));
+    // Reverse mode: Skip works there too
+    await page.eval(`t.click('[data-action="mode-reverse"]'); t.click('[data-action="start-review"]')`);
+    await sleep(100);
+    await page.eval(`t.click('[data-action="skip-card"]')`);
+    check('Skip works in Reverse mode', await page.eval(`return t.text('.session-count') === '1 left' && !!t.$('#reverseInput')`));
+    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-normal"]')`);
+    check('both still due after skipping in Reverse', await page.eval(`return t.text('.hero-num') === '2'`));
 
     console.log('\nQuiz');
     await page.eval(`t.click('.tab[data-view="quiz"]')`);

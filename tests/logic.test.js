@@ -512,3 +512,19 @@ test('mergeCards adds only cards I do not have yet', () => {
   assert.equal(r.skipped, 2);
   assert.deepEqual(L.mergeDays(['2026-12-21'], ['2026-12-20', '2026-12-21', 'bad']), ['2026-12-20', '2026-12-21']);
 });
+
+test('sessionSkip moves on without counting an answer or adding a repeat', () => {
+  const s = L.createSession(['a', 'b', 'c']);
+  L.sessionSkip(s);
+  assert.equal(L.sessionCurrent(s).id, 'b');
+  assert.equal(L.sessionRemaining(s), 2);
+  assert.deepEqual(s.firstTry, { gotIt: 0, again: 0 });
+  assert.equal(s.queue.length, 3);
+});
+
+test('the "ask for a sentence" setting is off unless saved as on', () => {
+  assert.equal(L.normalizeState({ cards: [] }).settings.askSentence, false);
+  assert.equal(L.normalizeState({ cards: [], settings: {} }).settings.askSentence, false);
+  assert.equal(L.normalizeState({ cards: [], settings: { askSentence: 'yes' } }).settings.askSentence, false);
+  assert.equal(L.normalizeState({ cards: [], settings: { askSentence: true } }).settings.askSentence, true);
+});

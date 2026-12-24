@@ -223,6 +223,7 @@
       khmer: false,
       prompted: {},
       checked: null,
+      skipped: 0,
       total: due.length
     };
     renderReview();
@@ -254,8 +255,8 @@
       if (input) input.focus({ preventScroll: true });
     }
 
-    // Seed cards have no sentence yet: ask for one before reviewing.
-    if (!card.example && !session.prompted[card.id]) {
+    // Only when switched on (Review tab): ask for a sentence before reviewing a card without one.
+    if (state.settings.askSentence && !card.example && !session.prompted[card.id]) {
       session.prompted[card.id] = true;
       openCardForm(card, { reminder: true });
     }
@@ -269,8 +270,19 @@
     return '<div class="session-bar">' +
       '<div class="progress" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="' + s.queue.length + '" aria-valuenow="' + done + '"><div style="width:' + pct + '%"></div></div>' +
       '<span class="session-count">' + left + ' left' + (item && item.repeat ? ' · repeat' : '') + '</span>' +
+      (item ? '<button type="button" class="btn small" data-action="skip-card" title="Next word without grading (S)">Skip<kbd class="kbd-hint">S</kbd></button>' : '') +
       '<button type="button" class="btn small ghost" data-action="end-review">End</button>' +
       '</div>';
+  }
+
+  // Go to the next word without grading. The card stays due, so it comes back next review.
+  function skipCard() {
+    if (!session || session.checked || !L.sessionCurrent(session.s)) return;
+    L.sessionSkip(session.s);
+    session.skipped++;
+    session.flipped = false;
+    session.khmer = false;
+    renderReview();
   }
 
   function flashcardHtml(card) {
@@ -404,6 +416,7 @@
       '<div class="hero-num">' + session.total + '</div>' +
       '<div class="hero-label">' + (session.total === 1 ? 'card reviewed' : 'cards reviewed') + '</div>' +
       '<p style="margin-top:16px">Got it first time: <b>' + ft.gotIt + '</b> · Needed again: <b>' + ft.again + '</b></p>' +
+      (session.skipped ? '<p>Skipped: <b>' + session.skipped + '</b> (still due, they\'ll come back next review)</p>' : '') +
       '<p class="muted">' + (dueNow ? plural(dueNow, 'card') + ' still due today.' : (next ? 'Next review: ' + friendlyDate(next) + '.' : '')) + '</p>' +
       '<button type="button" class="btn primary big" data-action="end-review">Done</button>' +
       '</div>';
@@ -453,6 +466,8 @@
         '<p class="muted small" style="margin-top:8px">' + (reverse
           ? 'See the meaning, type the word. Spelling is checked.'
           : 'See the word, recall the meaning, then flip.') + '</p>' +
+        '<label class="switch-row"><input type="checkbox" id="askSentence"' + (state.settings.askSentence ? ' checked' : '') + '>' +
+          '<span>Ask me to write an example sentence for cards that have none</span></label>' +
         '<button type="button" class="btn primary big" data-action="start-review"' + (dueCount ? '' : ' disabled') + '>Review today</button>' +
         (doneMsg ? '<p class="muted" style="margin-top:12px">' + doneMsg + '</p>' : '') +
       '</div>' +
@@ -468,6 +483,7 @@
     var action = a && a.dataset.action;
     if (action === 'start-review') return startReview();
     if (action === 'end-review') return endReview();
+    if (action === 'skip-card') return skipCard();
     if (action === 'mode-normal' || action === 'mode-reverse') {
       state.settings.reverse = action === 'mode-reverse';
       save();
@@ -496,6 +512,11 @@
   });
 
   $('#view-review').addEventListener('change', function (e) {
+    if (e.target.id === 'askSentence') {
+      state.settings.askSentence = e.target.checked;
+      save();
+      return;
+    }
     if (e.target.id !== 'reviewTag') return;
     state.settings.reviewTag = e.target.value;
     save();
@@ -1383,7 +1404,9 @@
         if (e.key === 'Enter') { e.preventDefault(); nextAfterCheck(); }
         return;
       }
-      if (session.mode !== 'normal' || !L.sessionCurrent(session.s)) return;
+      if (!L.sessionCurrent(session.s)) return;
+      if (e.key === 's' || e.key === 'S') { e.preventDefault(); skipCard(); return; }
+      if (session.mode !== 'normal') return;
       if (e.key === ' ' || e.key === 'Spacebar' || (e.key === 'Enter' && !session.flipped)) {
         e.preventDefault();
         flip();

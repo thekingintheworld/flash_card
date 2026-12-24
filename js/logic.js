@@ -554,7 +554,8 @@
   function emptyState() {
     return {
       version: DATA_VERSION, cards: [], reviewDays: [], quizHistory: [],
-      settings: { theme: null, reverse: false, quizTag: null, quizCount: 5, reviewTag: '' }
+      // askSentence: open the "write your sentence" form for cards without one (off by default)
+      settings: { theme: null, reverse: false, quizTag: null, quizCount: 5, reviewTag: '', askSentence: false }
     };
   }
 
@@ -574,6 +575,7 @@
       if (typeof raw.settings.quizTag === 'string') s.settings.quizTag = raw.settings.quizTag;
       if (raw.settings.quizCount === 10) s.settings.quizCount = 10;
       if (typeof raw.settings.reviewTag === 'string') s.settings.reviewTag = raw.settings.reviewTag;
+      s.settings.askSentence = raw.settings.askSentence === true;
     }
     return s;
   }

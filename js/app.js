@@ -249,19 +249,16 @@
 
   function reviewFilter() { return { tag: reviewTagChoice(), type: state.settings.reviewType || '' }; }
 
-  // Today's cards for a filter, with the daily new-card limit.
-  function queueFor(filter) { return L.reviewQueue(state.cards, today(), filter, state.settings.newPerDay); }
-
   /*
-   * practice = true: go through every card in the chosen tag and type, due or not.
-   * Practice never changes boxes, review dates or right/wrong counts.
+   * A review goes through every card in the chosen tag and type, in random order,
+   * any time: there are no due dates. Got it / Again move the card's box
+   * (its level), and the result is shown at the end.
    */
-  function startReview(practice) {
-    var due = L.shuffle(practice ? L.filterCards(state.cards, reviewFilter()) : queueFor(reviewFilter()).cards);
-    if (!due.length) return;
+  function startReview() {
+    var cards = L.shuffle(L.filterCards(state.cards, reviewFilter()));
+    if (!cards.length) return;
     session = {
-      s: L.createSession(due.map(function (c) { return c.id; })),
-      practice: !!practice,
+      s: L.createSession(cards.map(function (c) { return c.id; })),
       mode: state.settings.reverse ? 'reverse' : 'normal',
       flipped: false,
       khmer: false,
@@ -269,12 +266,20 @@
       prompted: {},
       checked: null,
       skipped: 0,
-      total: due.length
+      missed: [],            // ids of cards answered "Again" (first try), for the result
+      total: cards.length
     };
     renderReview();
   }
 
+  // "End" in the middle of a review shows the result so far; on the result screen it closes.
   function endReview() {
+    var ft = session && session.s.firstTry;
+    if (session && !session.finished && L.sessionCurrent(session.s) && ft.gotIt + ft.again > 0) {
+      session.finished = true;
+      session.checked = null;
+      return renderReview();
+    }
     session = null;
     renderReview();
   }
@@ -282,6 +287,7 @@
   function renderReview() {
     var view = $('#view-review');
     if (!session) return renderReviewHome(view);
+    if (session.finished) return renderSessionDone(view);
 
     if (session.checked) return renderReverseResult(view);
 
@@ -293,7 +299,7 @@
     if (!item) return renderSessionDone(view);
     var card = getCard(item.id);
 
-    view.innerHTML = sessionBarHtml(item) + practiceNoteHtml() + (session.mode === 'reverse' ? reverseQuestionHtml(card) : flashcardHtml(card));
+    view.innerHTML = sessionBarHtml(item) + (session.mode === 'reverse' ? reverseQuestionHtml(card) : flashcardHtml(card));
 
     if (session.mode === 'reverse') {
       var input = $('#reverseInput');
@@ -320,11 +326,7 @@
       '</div>';
   }
 
-  function practiceNoteHtml() {
-    return session.practice ? '<p class="practice-note" id="practiceNote">Practice · your boxes and review dates don\'t change</p>' : '';
-  }
-
-  // Go to the next word without grading. The card stays due, so it comes back next review.
+  // Go to the next word without grading.
   function skipCard() {
     if (!session || session.checked || !L.sessionCurrent(session.s)) return;
     L.sessionSkip(session.s);
@@ -434,12 +436,10 @@
     var item = L.sessionCurrent(session.s);
     if (!item) return null;
     var card = getCard(item.id);
-    var updated = card;
-    if (!session.practice) {
-      updated = L.applyGrade(card, gotIt, today(), { repeat: item.repeat });
-      putCard(updated);
-      markReviewDay();
-    }
+    var updated = L.applyGrade(card, gotIt, today(), { repeat: item.repeat });
+    putCard(updated);
+    markReviewDay();
+    if (!gotIt && !item.repeat) session.missed.push(card.id);
     L.sessionAnswer(session.s, gotIt);
     save();
     session.flipped = false;
@@ -452,9 +452,8 @@
     if (!session || session.mode !== 'normal' || !session.flipped) return;
     var r = gradeCurrent(gotIt);
     if (!r) return;
-    if (session.practice) { if (!gotIt) toast('You\'ll see it again at the end.'); }
-    else if (!gotIt) toast('Back to Box 1. You\'ll see it again at the end.');
-    else if (!r.repeat) toast('Box ' + r.card.box + ' · next review ' + friendlyDate(r.card.nextReview));
+    if (!gotIt) toast('Back to Box 1. You\'ll see it again at the end.');
+    else if (!r.repeat) toast('Box ' + r.card.box);
     renderReview();
   }
 
@@ -512,9 +511,9 @@
     if (!card) { session.checked = null; return renderReview(); }
     var t = typeOf(card);
     var verdict = c.correct
-      ? '<div class="verdict good">Correct!' + (c.repeat || session.practice ? '' : ' Box ' + card.box + ', next review ' + friendlyDate(card.nextReview)) + '</div>'
+      ? '<div class="verdict good">Correct!' + (c.repeat ? '' : ' Box ' + card.box) + '</div>'
       : '<div class="verdict bad">' + (c.typed.trim() ? 'Not quite' : (t === 'paraphrase' ? 'The paraphrases are' : 'The answer is')) + '</div>';
-    var again = '<p class="muted small">' + (session.practice ? '' : 'Back to Box 1. ') + 'You\'ll try it again at the end of this ' + (session.practice ? 'practice' : 'session') + '.</p>';
+    var again = '<p class="muted small">Back to Box 1. You\'ll try it again at the end of this review.</p>';
     var body;
     if (t === 'paraphrase') {
       body = (c.correct ? '' : paraphraseMissHtml(c.typed, L.synonymsOf(card)) + again) +
@@ -530,7 +529,7 @@
         '<div><div class="back-label">My example</div>' + exampleHtml(card) + '</div>' +
         khmerHtml(card, session.khmer);
     }
-    view.innerHTML = sessionBarHtml(null) + practiceNoteHtml() +
+    view.innerHTML = sessionBarHtml(null) +
       '<div class="panel">' + verdict + body + '</div>' +
       '<button type="button" class="btn primary big block" id="nextBtn" data-action="next">Next<kbd class="kbd-hint">Enter</kbd></button>';
     var b = $('#nextBtn');
@@ -545,22 +544,26 @@
     renderReview();
   }
 
+  // The result at the end of a review.
   function renderSessionDone(view) {
     var ft = session.s.firstTry;
-    var next = L.nextDueDate(state.cards, today());
-    var dueNow = queueFor(null).cards.length;
-    var p = session.practice;
+    var answered = ft.gotIt + ft.again;
+    var pct = answered ? Math.round((ft.gotIt / answered) * 100) : 0;
+    var missed = session.missed.map(getCard).filter(Boolean);
     view.innerHTML = '<div class="panel hero">' +
-      '<div class="hero-label">' + (p ? 'Practice done' : 'Session done') + '</div>' +
-      '<div class="hero-num">' + session.total + '</div>' +
-      '<div class="hero-label">' + (p ? (session.total === 1 ? 'card practised' : 'cards practised') : (session.total === 1 ? 'card reviewed' : 'cards reviewed')) + '</div>' +
-      '<p style="margin-top:16px">Got it first time: <b>' + ft.gotIt + '</b> · Needed again: <b>' + ft.again + '</b></p>' +
-      (session.skipped ? '<p>Skipped: <b>' + session.skipped + '</b>' + (p ? '' : ' (still due, they\'ll come back next review)') + '</p>' : '') +
-      (p ? '<p class="muted">Practice doesn\'t change your boxes or review dates.</p>' : '') +
-      '<p class="muted">' + (dueNow ? plural(dueNow, 'card') + ' due today.' : (next ? 'Next review: ' + friendlyDate(next) + '.' : '')) + '</p>' +
-      (p ? '<button type="button" class="btn big" data-action="start-practice">Practise again</button>' : '') +
+      '<div class="hero-label">Review done</div>' +
+      '<div class="score-big" id="reviewScore">' + ft.gotIt + '/' + answered + '</div>' +
+      '<div class="hero-label">' + (answered ? pct + '% right first time' : 'No cards answered') + '</div>' +
+      '<p style="margin-top:16px">Got it: <b>' + ft.gotIt + '</b> · Again: <b>' + ft.again + '</b>' +
+        (session.skipped ? ' · Skipped: <b>' + session.skipped + '</b>' : '') + '</p>' +
+      '<button type="button" class="btn big" data-action="start-review">Review these cards again</button>' +
       '<button type="button" class="btn primary big" data-action="end-review">Done</button>' +
-      '</div>';
+      '</div>' +
+      (missed.length
+        ? '<div class="panel"><h3>To work on (' + missed.length + ')</h3><ul class="result-list" id="missedList">' + missed.map(function (c) {
+            return '<li><span><b>' + esc(L.formatWord(c)) + '</b> ' + typeBadge(c) + '</span><span class="muted small">' + esc(c.meaning) + '</span></li>';
+          }).join('') + '</ul></div>'
+        : '');
   }
 
   // The tag chosen on the Review tab ('' = all tags). A tag that no longer exists falls back to all.
@@ -571,59 +574,58 @@
     return found ? found.tag : '';
   }
 
-  var NEW_PER_DAY_CHOICES = [5, 10, 15, 20, 30, 50, null];
-
   // ' in “week 2”', ' (Paraphrase cards)', ' in “week 2” (Phrase cards)' or ''
   function filterWords(tag, type) {
     return (tag ? ' in “' + esc(tag) + '”' : '') + (type ? ' (' + L.TYPE_NAMES[type] + ' cards)' : '');
   }
 
+  // When a tag + type has no cards: say what the tag does have, with buttons to widen the filter.
+  function emptyFilterHtml(tag, type, prefix) {
+    var inTag = L.filterCards(state.cards, { tag: tag });
+    var n = L.countTypes(inTag);
+    var have = L.TYPES.filter(function (t) { return n[t]; }).map(function (t) { return n[t] + ' ' + L.TYPE_NAMES[t].toLowerCase(); });
+    var msg = 'No ' + (type ? L.TYPE_NAMES[type].toLowerCase() + ' ' : '') + 'cards' + (tag ? ' in “' + esc(tag) + '”' : '') + '.';
+    if (type && have.length) msg += ' ' + (tag ? 'This tag has ' : 'You have ') + have.join(', ') + ' cards.';
+    return '<div class="empty-filter" id="' + prefix + 'Empty"><p>' + msg + '</p><div class="grade">' +
+      (type ? '<button type="button" class="btn" data-action="' + prefix + '-all-types">All types</button>' : '') +
+      (tag ? '<button type="button" class="btn" data-action="' + prefix + '-all-tags">All tags</button>' : '') +
+      '</div></div>';
+  }
+
   function renderReviewHome(view) {
     var t = today();
-    var st = L.computeStats(state.cards, state.reviewDays, t, state.settings.newPerDay);
+    var st = L.computeStats(state.cards, state.reviewDays, t);
     var tag = reviewTagChoice();
     var type = state.settings.reviewType || '';
-    var filter = { tag: tag, type: type };
-    var pool = L.filterCards(state.cards, filter);
-    var q = queueFor(filter);
-    var dueCount = q.cards.length;
-    var next = L.nextDueDate(pool, t);
+    var pool = L.filterCards(state.cards, { tag: tag, type: type });
     var reverse = state.settings.reverse;
-    var nothing = !state.cards.length;
     var tags = L.allTags(state.cards);
-    var dueIn = function (f) { return queueFor(f).cards.length; };
+    var count = function (f) { return L.filterCards(state.cards, f).length; };
     var tagSelect = tags.length
       ? '<label for="reviewTag">Tag</label>' +
           '<select id="reviewTag">' +
-            '<option value=""' + (tag ? '' : ' selected') + '>All tags (' + dueIn({ type: type }) + ' due)</option>' +
+            '<option value=""' + (tag ? '' : ' selected') + '>All tags (' + count({ type: type }) + ')</option>' +
             tags.map(function (x) {
-              return '<option value="' + esc(x.tag) + '"' + (x.tag === tag ? ' selected' : '') + '>' + esc(x.tag) + ' (' + dueIn({ tag: x.tag, type: type }) + ' due)</option>';
+              return '<option value="' + esc(x.tag) + '"' + (x.tag === tag ? ' selected' : '') + '>' + esc(x.tag) + ' (' + count({ tag: x.tag, type: type }) + ')</option>';
             }).join('') +
           '</select>'
       : '';
     var typeSelect = '<label for="reviewType">Type</label>' +
-      '<select id="reviewType">' + typeOptionsHtml(type, function (ty) { return dueIn({ tag: tag, type: ty }) + ' due'; }) + '</select>';
+      '<select id="reviewType">' + typeOptionsHtml(type, function (ty) { return count({ tag: tag, type: ty }); }) + '</select>';
     var where = filterWords(tag, type);
-    var doneMsg = '';
-    if (nothing) doneMsg = 'You have no cards. Add some on the Cards tab.';
-    else if (!dueCount && q.waiting) {
-      doneMsg = 'You\'ve reached today\'s limit of ' + plural(q.limit, 'new card') + '. ' + (q.waiting <= q.limit
-        ? plural(q.waiting, 'more new card') + ' will come tomorrow.'
-        : q.waiting + ' more new cards are waiting: ' + q.limit + ' a day from tomorrow.');
+    var body;
+    if (!state.cards.length) {
+      body = '<p class="muted" style="margin-top:12px">You have no cards. Add some on the Cards tab.</p>';
+    } else if (!pool.length) {
+      body = emptyFilterHtml(tag, type, 'review');
+    } else {
+      body = '<button type="button" class="btn primary big" data-action="start-review" id="startReviewBtn">Review ' + plural(pool.length, 'card') + '</button>';
     }
-    else if (!dueCount && (tag || type)) doneMsg = 'Nothing due' + where + ' today.' + (next ? ' Next review: ' + friendlyDate(next) + '.' : '') + (st.due ? ' ' + plural(st.due, 'card') + ' due in other tags or types.' : '');
-    else if (!dueCount && next) doneMsg = 'All done for today. Next review: ' + friendlyDate(next) + '.';
-    var newLine = '';
-    if (dueCount && (q.fresh || q.waiting)) {
-      newLine = plural(q.fresh, 'new card') + ' included' + (q.waiting ? ' · ' + q.waiting + ' more new wait for later days' : '');
-    }
-    var limit = state.settings.newPerDay;
     view.innerHTML =
       '<div class="panel hero">' +
         '<div class="review-tag">' + tagSelect + typeSelect + '</div>' +
-        '<div class="hero-num">' + dueCount + '</div>' +
-        '<div class="hero-label">' + (dueCount === 1 ? 'card due today' : 'cards due today') + where + '</div>' +
-        (newLine ? '<p class="muted small" id="newLine" style="margin-top:4px">' + newLine + '</p>' : '') +
+        '<div class="hero-num">' + pool.length + '</div>' +
+        '<div class="hero-label">' + (pool.length === 1 ? 'card' : 'cards') + where + '</div>' +
         '<div class="segmented" role="group" aria-label="Review mode" style="margin-top:20px">' +
           '<button type="button" data-action="mode-normal" aria-pressed="' + !reverse + '">Normal</button>' +
           '<button type="button" data-action="mode-reverse" aria-pressed="' + reverse + '">Reverse</button>' +
@@ -631,18 +633,9 @@
         '<p class="muted small" style="margin-top:8px">' + (reverse
           ? 'See the meaning, type the word or phrase (spelling is checked). Paraphrase cards: type any one paraphrase.'
           : 'See the word, recall the meaning, then flip.') + '</p>' +
-        '<div class="setting-row"><label for="newPerDay">New cards per day</label>' +
-          '<select id="newPerDay">' + NEW_PER_DAY_CHOICES.map(function (n) {
-            return '<option value="' + (n === null ? 'none' : n) + '"' + (n === limit ? ' selected' : '') + '>' + (n === null ? 'No limit' : n) + '</option>';
-          }).join('') + '</select></div>' +
         '<label class="switch-row"><input type="checkbox" id="askSentence"' + (state.settings.askSentence ? ' checked' : '') + '>' +
           '<span>Ask me to write an example sentence for cards that have none</span></label>' +
-        '<button type="button" class="btn primary big" data-action="start-review"' + (dueCount ? '' : ' disabled') + '>Review today</button>' +
-        (doneMsg ? '<p class="muted" style="margin-top:12px">' + doneMsg + '</p>' : '') +
-        (pool.length
-          ? '<button type="button" class="btn big' + (dueCount ? '' : ' primary') + '" data-action="start-practice" id="practiceBtn">Practise all ' + plural(pool.length, 'card') + '</button>' +
-            '<p class="muted small" style="margin-top:8px">Practice: any time, due or not. Your boxes and review dates don\'t change.</p>'
-          : '') +
+        body +
       '</div>' +
       '<div class="mini-stats">' +
         '<div><b>' + st.streak + '</b><span>day streak</span></div>' +
@@ -654,8 +647,9 @@
   $('#view-review').addEventListener('click', function (e) {
     var a = e.target.closest('[data-action]');
     var action = a && a.dataset.action;
-    if (action === 'start-review') return startReview(false);
-    if (action === 'start-practice') return startReview(true);
+    if (action === 'start-review') return startReview();
+    if (action === 'review-all-types') { state.settings.reviewType = ''; save(); return renderReview(); }
+    if (action === 'review-all-tags') { state.settings.reviewTag = ''; save(); return renderReview(); }
     if (action === 'end-review') return endReview();
     if (action === 'skip-card') return skipCard();
     if (action === 'mode-normal' || action === 'mode-reverse') {
@@ -693,7 +687,6 @@
     }
     if (e.target.id === 'reviewTag') state.settings.reviewTag = e.target.value;
     else if (e.target.id === 'reviewType') state.settings.reviewType = e.target.value;
-    else if (e.target.id === 'newPerDay') state.settings.newPerDay = e.target.value === 'none' ? null : Number(e.target.value);
     else return;
     save();
     renderReview();
@@ -804,8 +797,7 @@
     var meta = $('#cardMeta');
     if (card) {
       meta.hidden = false;
-      meta.innerHTML = 'Box ' + card.box + ' · next review ' + (L.isDue(card, today()) ? 'due now' : esc(friendlyDate(card.nextReview))) +
-        ' · right ' + card.timesCorrect + ', wrong ' + card.timesWrong + ' · added ' + esc(friendlyDate(card.createdAt));
+      meta.innerHTML = 'Box ' + card.box + ' · right ' + card.timesCorrect + ', wrong ' + card.timesWrong + ' · added ' + esc(friendlyDate(card.createdAt));
     } else {
       meta.hidden = true;
     }
@@ -1042,7 +1034,7 @@
           '<option value="__nosentence"' + (cardFilter.tag === '__nosentence' ? ' selected' : '') + '>Needs a sentence (' + noSentence + ')</option>' +
         '</select>' +
         '<select id="cardSort" aria-label="Sort cards">' +
-          [['az', 'A–Z'], ['newest', 'Newest first'], ['due', 'Due soonest'], ['box', 'Lowest box']].map(function (o) {
+          [['az', 'A–Z'], ['newest', 'Newest first'], ['box', 'Lowest box']].map(function (o) {
             return '<option value="' + o[0] + '"' + (cardFilter.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
           }).join('') +
         '</select>' +
@@ -1062,7 +1054,6 @@
   }
 
   function renderCardList() {
-    var t = today();
     var q = L.normalize(cardFilter.q);
     var list = state.cards.filter(function (c) {
       if (cardFilter.type && typeOf(c) !== cardFilter.type) return false;
@@ -1077,7 +1068,6 @@
     var sorters = {
       az: byWord,
       newest: function (a, b) { return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0; },
-      due: function (a, b) { return a.nextReview < b.nextReview ? -1 : a.nextReview > b.nextReview ? 1 : byWord(a, b); },
       box: function (a, b) { return a.box - b.box || byWord(a, b); }
     };
     list.sort(sorters[cardFilter.sort] || byWord);
@@ -1101,7 +1091,6 @@
       return;
     }
     ul.innerHTML = list.map(function (c) {
-      var due = L.isDue(c, t);
       var on = !!(selected && selected[c.id]);
       return '<li><button type="button" class="card-item' + (selected ? ' selecting' : '') + (on ? ' checked' : '') + '" data-id="' + esc(c.id) + '"' +
           (selected ? ' role="checkbox" aria-checked="' + on + '"' : '') + '>' +
@@ -1112,7 +1101,6 @@
         '<span class="card-item-badges">' +
           '<span class="badge">Box ' + c.box + '</span>' +
           (c.useIn || []).map(function (u) { return '<span class="badge use">' + esc(USE_SHORT[u]) + '</span>'; }).join('') +
-          (due ? '<span class="badge due">Due today</span>' : '<span class="badge">Next: ' + esc(friendlyDate(c.nextReview)) + '</span>') +
           (c.example ? '' : '<span class="badge warn">Needs sentence</span>') +
           c.tags.map(function (tag) { return '<span class="badge">' + esc(tag) + '</span>'; }).join('') +
         '</span>' +
@@ -1480,7 +1468,7 @@
     pool.forEach(function (c) { kinds[L.buildQuizQuestion(c).type]++; });
     var gapCards = kinds.sentence + kinds.meaning;
     var info;
-    if (!pool.length) info = 'No cards here yet.';
+    if (!pool.length) info = '';
     else {
       info = pool.length < count
         ? 'Only ' + plural(pool.length, 'card') + ' here, so the quiz will have ' + pool.length + ' questions. '
@@ -1511,8 +1499,10 @@
             '<button type="button" data-action="quiz-count" data-count="5" aria-pressed="' + (count === 5) + '">5</button>' +
             '<button type="button" data-action="quiz-count" data-count="10" aria-pressed="' + (count === 10) + '">10</button>' +
           '</div></div>' +
-        '<p class="muted small">' + esc(info) + '</p>' +
-        '<button type="button" class="btn primary big block" data-action="start-quiz"' + (pool.length ? '' : ' disabled') + '>Start quiz</button>' +
+        (pool.length
+          ? '<p class="muted small">' + esc(info) + '</p>' +
+            '<button type="button" class="btn primary big block" data-action="start-quiz">Start quiz</button>'
+          : (state.cards.length ? emptyFilterHtml(tag, type, 'quiz') : '<p class="muted">You have no cards yet.</p>')) +
       '</div>' +
       (hist.length ? '<div class="panel"><h3>Recent scores</h3><ul class="result-list">' + hist.map(function (h) {
         return '<li><span><b>' + h.score + '/' + h.total + '</b> · ' + esc(L.filterLabel(h.tag, h.type)) + '</span><span class="muted small">' + esc(friendlyDate(h.date)) + '</span></li>';
@@ -1640,6 +1630,10 @@
       state.settings.quizCount = Number(a.dataset.count);
       save();
       renderQuiz();
+    } else if (action === 'quiz-all-types') {
+      state.settings.quizType = ''; save(); renderQuiz();
+    } else if (action === 'quiz-all-tags') {
+      state.settings.quizTag = ''; save(); renderQuiz();
     } else if (action === 'start-quiz') {
       startQuiz();
     } else if (action === 'quit-quiz') {
@@ -1681,14 +1675,14 @@
 
   function renderStats() {
     var t = today();
-    var st = L.computeStats(state.cards, state.reviewDays, t, state.settings.newPerDay);
+    var st = L.computeStats(state.cards, state.reviewDays, t);
     var max = Math.max.apply(null, [1, st.boxes[1], st.boxes[2], st.boxes[3], st.boxes[4], st.boxes[5]]);
-    var every = { 1: 'every day', 2: 'every 2 days', 3: 'every 4 days', 4: 'every 7 days', 5: 'every 14 days' };
+    var level = { 1: 'new or forgotten', 2: 'learning', 3: 'getting there', 4: 'good', 5: 'known well' };
     var hist = state.quizHistory.slice(-10).reverse();
     $('#view-stats').innerHTML =
       '<div class="tiles">' +
         '<div class="tile"><b>' + st.total + '</b><span>Total cards</span></div>' +
-        '<div class="tile"><b>' + st.due + '</b><span>Due today</span></div>' +
+        '<div class="tile"><b>' + st.boxes[5] + '</b><span>Known well (Box 5)</span></div>' +
         '<div class="tile"><b>' + st.streak + '</b><span>Day streak' + (st.streak && !st.reviewedToday ? ' · review today to keep it' : '') + '</span></div>' +
         '<div class="tile"><b>' + (st.accuracy == null ? '–' : st.accuracy + '%') + '</b><span>Accuracy</span></div>' +
       '</div>' +
@@ -1697,8 +1691,8 @@
         '<ul class="box-chart">' + [1, 2, 3, 4, 5].map(function (b) {
           var n = st.boxes[b];
           var w = n ? Math.max(2, Math.round((n / max) * 100)) : 0;
-          return '<li class="box-row" title="Box ' + b + ': ' + plural(n, 'card') + ', reviewed ' + every[b] + '">' +
-            '<span class="lbl">Box ' + b + '<small>' + every[b] + '</small></span>' +
+          return '<li class="box-row" title="Box ' + b + ': ' + plural(n, 'card') + ', ' + level[b] + '">' +
+            '<span class="lbl">Box ' + b + '<small>' + level[b] + '</small></span>' +
             '<span class="box-track"><span class="box-fill" style="display:block;width:' + w + '%"></span></span>' +
             '<span class="val">' + n + '</span>' +
           '</li>';
@@ -1711,8 +1705,6 @@
         '<p class="muted small">Accuracy counts the first answer for each card in a review session (repeats after “Again” are practice).</p>' +
         '<p>Reviewed today: <b>' + (st.reviewedToday ? 'yes' : 'not yet') + '</b></p>' +
         '<p id="typeCounts">Words: <b>' + st.types.word + '</b> · Paraphrases: <b>' + st.types.paraphrase + '</b> · Phrases: <b>' + st.types.phrase + '</b></p>' +
-        '<p>New cards started today: <b>' + st.newToday + '</b>' + (state.settings.newPerDay === null ? ' (no daily limit)' : ' of ' + state.settings.newPerDay) +
-          (st.newWaiting ? ' · ' + st.newWaiting + ' more new waiting' : '') + '</p>' +
         '<p>Cards that need your own sentence: <b>' + st.noSentence + '</b></p>' +
       '</div>' +
       (hist.length ? '<div class="panel"><h3>Recent quiz scores</h3><ul class="result-list">' + hist.map(function (h) {

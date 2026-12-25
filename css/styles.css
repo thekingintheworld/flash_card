@@ -224,7 +224,6 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
   background: var(--surface-2); color: var(--text-2);
   font-size: .78rem; font-weight: 650; white-space: nowrap;
 }
-.badge.due { background: var(--accent-soft); color: var(--accent); }
 .badge.warn { background: var(--warn-soft); color: var(--warn-ink); }
 /* Card types: paraphrase and phrase cards get a label; word cards need none */
 .badge.type-paraphrase { background: var(--good-soft); color: var(--good); }
@@ -244,12 +243,12 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
 .hero .btn { margin-top: 20px; width: 100%; }
 .review-tag { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; margin-bottom: 20px; text-align: left; }
 .review-tag label { font-weight: 650; }
-.setting-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; margin-top: 14px; text-align: left; font-size: .92rem; color: var(--text-2); }
-.setting-row select { width: auto; min-height: 44px; padding: 8px 12px; }
 .switch-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; text-align: left; font-size: .92rem; color: var(--text-2); cursor: pointer; }
 .switch-row input { width: 22px; height: 22px; min-height: 0; padding: 0; flex: none; accent-color: var(--accent); }
 .session-bar .btn.small { min-height: 40px; padding: 0 12px; }
-.practice-note { margin: -6px 0 -4px; text-align: center; font-size: .88rem; font-weight: 600; color: var(--accent); }
+.empty-filter { margin-top: 16px; padding: 14px; border-radius: 14px; background: var(--warn-soft); color: var(--warn-ink); }
+.empty-filter p { margin: 0 0 10px; }
+.empty-filter .btn { margin-top: 0; min-height: 48px; font-size: 1rem; }
 .mini-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
 .mini-stats div { background: var(--surface-2); border-radius: 12px; padding: 10px 4px; }
 .mini-stats b { display: block; font-size: 1.3rem; }

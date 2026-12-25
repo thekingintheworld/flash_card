@@ -96,7 +96,9 @@ const PAGE_HELPERS = `
     today() { return FlashLogic.todayStr(); },
     plus(n) { return FlashLogic.addDays(FlashLogic.todayStr(), n); },
     text(s) { const el = document.querySelector(s); return el ? el.textContent.trim() : null; },
-    wait: ms => new Promise(r => setTimeout(r, ms))
+    wait: ms => new Promise(r => setTimeout(r, ms)),
+    // Close a review completely (the first "End" may show the result screen)
+    endReview() { for (let i = 0; i < 3; i++) { const b = document.querySelector('#view-review [data-action="end-review"]'); if (!b) return; b.click(); } }
   };
 `;
 
@@ -143,19 +145,25 @@ async function run() {
   if (wantShots) fs.mkdirSync(SHOTS, { recursive: true });
   const { proc, page, exe } = await launch();
   console.log('Browser: ' + exe);
+  // Review only these words: they get the tag "only" and the Review tab shows that tag.
+  // extra: code run on each of those cards (as c). words = [] shows all tags; null just clears the tag.
+  const reviewOnly = async (words, extra = '') => {
+    await page.eval(`const d = t.data(); const w = ${JSON.stringify(words || [])};
+      d.cards.forEach(c => { c.tags = c.tags.filter(x => x !== 'only'); if (w.includes(c.word)) { c.tags.push('only'); ${extra} } });
+      d.settings.reviewTag = w.length ? 'only' : ''; d.settings.reviewType = '';
+      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
+    await page.reload();
+  };
   try {
     await page.load(url);
 
     console.log('\nFirst run');
     check('20 seed cards saved on first run', await page.eval(`return t.data().cards.length`) === 20);
     check('all seed cards tagged "week 1", no sentence', await page.eval(`return t.data().cards.every(c => c.tags[0] === 'week 1' && c.example === '')`));
-    check('new cards per day: 10 by default', await page.eval(`return t.$('#newPerDay').value === '10' && t.data().settings.newPerDay === 10`));
-    check('home shows 10 due (the daily limit), 10 more new waiting', await page.eval(`return t.text('.hero-num') === '10' && t.text('#newLine').includes('10 new cards included') && t.text('#newLine').includes('10 more new wait')`),
-      await page.eval(`return [t.text('.hero-num'), t.text('#newLine')]`));
+    check('home shows all 20 cards, ready to review', await page.eval(`return t.text('.hero-num') === '20' && t.text('.hero-label') === 'cards' && t.text('#startReviewBtn') === 'Review 20 cards'`),
+      await page.eval(`return [t.text('.hero-num'), t.text('.hero-label'), t.text('#startReviewBtn')]`));
+    check('no due dates or daily limit on the Review tab', await page.eval(`return !t.$('#newPerDay') && !/\\bdue\\b/i.test(t.text('#view-review'))`), await page.eval(`return t.text('#view-review')`));
     await page.shot('1-home');
-    // The rest of the test reviews every card in one go: no limit
-    await page.eval(`t.$('#newPerDay').value = 'none'; t.$('#newPerDay').dispatchEvent(new Event('change', { bubbles: true }))`);
-    check('"No limit" saved, home shows all 20 cards due', await page.eval(`return t.data().settings.newPerDay === null && t.text('.hero-num') === '20'`));
 
     console.log('\nNo horizontal scrolling at phone width (390px)');
     for (const v of ['review', 'cards', 'quiz', 'stats']) {
@@ -178,8 +186,9 @@ async function run() {
     await page.eval(`t.submit('#cardForm')`);
     check('form closes after save', await page.waitFor(`!t.$('#cardDialog').open`));
     const added = await page.eval(`return t.card('resilient')`);
-    check('card saved with partner word split off', added && added.partner === 'to' && added.box === 1 && added.nextReview === await page.eval(`return t.today()`), added);
+    check('card saved with partner word split off', added && added.partner === 'to' && added.box === 1, added);
     check('tags saved', added && added.tags.join(',') === 'reading,week 2');
+    check('card list shows no due dates', await page.eval(`return !t.$('.badge.due') && !t.text('#cardList').includes('Next:')`));
 
     console.log('\nSaving a duplicate needs a second press');
     await page.eval(`t.click('[data-action="add-card"]'); t.type('#f-word', 'wealthy'); t.type('#f-meaning', 'rich'); t.type('#f-example', 'x'); t.submit('#cardForm')`);
@@ -194,7 +203,7 @@ async function run() {
     check('21 cards after reload', await page.eval(`return t.data().cards.length`) === 21);
     check('added card still there after reload', await page.eval(`return t.card('resilient').example`) === 'Hardy plants are resilient to cold weather.');
     check('dark/light choice kept after reload', await page.eval(`return document.documentElement.dataset.theme`) === theme);
-    check('home shows 21 due', await page.eval(`return t.text('.hero-num')`) === '21');
+    check('home shows 21 cards', await page.eval(`return t.text('.hero-num')`) === '21');
 
     console.log('\nReview (normal mode)');
     check('"ask for a sentence" switch is off by default', await page.eval(`return t.$('#askSentence') && !t.$('#askSentence').checked && t.data().settings.askSentence === false`));
@@ -225,7 +234,7 @@ async function run() {
     await page.shot('6-back');
     await page.eval(`t.click('[data-action="gotit"]')`);
     let c1 = await page.eval(`return t.card(${JSON.stringify(first)})`);
-    check('"Got it": box 1 -> 2, next review in 2 days', c1.box === 2 && c1.nextReview === await page.eval(`return t.plus(2)`), c1);
+    check('"Got it": box 1 -> 2', c1.box === 2, c1);
     check('counted as correct, review day recorded', c1.timesCorrect === 1 && await page.eval(`return t.data().reviewDays.includes(t.today())`));
 
     // Second card: skip the reminder, then "Again"
@@ -239,14 +248,14 @@ async function run() {
     check('tap flips the card', await page.eval(`return t.$('#flashcard').classList.contains('flipped')`));
     await page.eval(`t.click('[data-action="again"]')`);
     let c2 = await page.eval(`return t.card(${JSON.stringify(second)})`);
-    check('"Again": back to box 1, due tomorrow', c2.box === 1 && c2.nextReview === await page.eval(`return t.plus(1)`), c2);
+    check('"Again": back to box 1', c2.box === 1, c2);
     check('counted as wrong', c2.timesWrong === 1);
-    check('"Again" adds a repeat: 21 cards + 1 repeat - 2 answered = 20 left',await page.eval(`return t.text('.session-count')`) === '20 left', await page.eval(`return t.text('.session-count')`));
+    check('"Again" adds a repeat: 21 cards + 1 repeat - 2 answered = 20 left', await page.eval(`return t.text('.session-count')`) === '20 left', await page.eval(`return t.text('.session-count')`));
 
     // Answer the rest with "Got it" (key 2) and check the repeat comes last
     let order = [];
     for (let i = 0; i < 30; i++) {
-      if (await page.eval(`return !!t.$('#view-review .hero-num') && !t.$('#flashcard')`)) break;
+      if (await page.eval(`return !t.$('#flashcard')`)) break;
       if (await page.eval(`return t.$('#cardDialog').open`)) await page.eval(`t.click('#skipSentenceBtn')`);
       await sleep(30);
       order.push(await current());
@@ -256,12 +265,13 @@ async function run() {
     }
     check('the "Again" card comes back at the end', order[order.length - 1] === second, order.slice(-3));
     c2 = await page.eval(`return t.card(${JSON.stringify(second)})`);
-    check('repeat after "Again" stays in box 1 (practice only)', c2.box === 1 && c2.nextReview === await page.eval(`return t.plus(1)`) && c2.timesCorrect === 0, c2);
-    check('session summary shown', await page.eval(`return t.text('.hero-label') === 'Session done'`));
+    check('repeat after "Again" stays in box 1 (practice only)', c2.box === 1 && c2.timesCorrect === 0, c2);
+    check('result at the end: score 20/21', await page.eval(`return t.text('.hero-label') === 'Review done' && t.text('#reviewScore') === '20/21'`),
+      await page.eval(`return [t.text('.hero-label'), t.text('#reviewScore')]`));
+    check('result lists the card to work on', await page.eval(`return t.text('#missedList').includes(${JSON.stringify(second)})`));
     await page.shot('7-done');
-    await page.eval(`t.click('[data-action="end-review"]')`);
-    check('nothing due after the session', await page.eval(`return t.text('.hero-num')`) === '0');
-    check('Review button disabled when nothing is due', await page.eval(`return t.$('[data-action="start-review"]').disabled`));
+    await page.eval(`t.endReview()`);
+    check('after the review, all 21 cards can be reviewed again straight away', await page.eval(`return t.text('.hero-num') === '21' && !t.$('#startReviewBtn').disabled`));
 
     console.log('\nProgress survives a reload');
     await page.reload();
@@ -270,10 +280,7 @@ async function run() {
     check('streak is 1 day', await page.eval(`return FlashLogic.computeStreak(t.data().reviewDays, t.today())`) === 1);
 
     console.log('\nReverse mode (type the word)');
-    // Make two cards due again
-    await page.eval(`const d = t.data(); d.cards.forEach(c => { if (c.word === 'rapidly' || c.word === 'resilient') { c.nextReview = t.today(); c.box = 3; } });
-      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
-    await page.reload();
+    await reviewOnly(['rapidly', 'resilient'], `c.box = 3;`);
     await page.eval(`t.click('[data-action="mode-reverse"]')`);
     check('reverse mode choice saved', await page.eval(`return t.data().settings.reverse`) === true);
     await page.eval(`t.click('[data-action="start-review"]')`);
@@ -288,7 +295,7 @@ async function run() {
     check('wrong letters highlighted', await page.eval(`return document.querySelectorAll('.spell .wrong, .spell .extra').length > 0`));
     await page.shot('8-spelling');
     let rc = await page.eval(`return t.card(${JSON.stringify(target)})`);
-    check('wrong spelling = Again: back to box 1', rc.box === 1 && rc.nextReview === await page.eval(`return t.plus(1)`), rc);
+    check('wrong spelling = Again: back to box 1', rc.box === 1, rc);
     await sleep(450);
     await page.eval(`t.click('#nextBtn')`);
     await sleep(100);
@@ -296,53 +303,48 @@ async function run() {
     const clue2 = await page.eval(`return t.text('.reverse-clue')`);
     const target2 = await page.eval(`return t.data().cards.find(c => c.meaning === ${JSON.stringify(clue2)}).word`);
     await page.eval(`t.type('#reverseInput', ${JSON.stringify(target2.toUpperCase())}); t.submit('#reverseForm')`);
-    check('right spelling in capitals counts as correct', await page.eval(`return t.text('.verdict').startsWith('Correct!')`));
+    check('right spelling in capitals counts as correct', await page.eval(`return t.text('.verdict') === 'Correct! Box 4'`), await page.eval(`return t.text('.verdict')`));
     rc = await page.eval(`return t.card(${JSON.stringify(target2)})`);
-    check('correct = Got it: box 3 -> 4, next review in 7 days', rc.box === 4 && rc.nextReview === await page.eval(`return t.plus(7)`), rc);
-    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-normal"]')`);
+    check('correct = Got it: box 3 -> 4', rc.box === 4, rc);
+    await sleep(450);
+    await page.eval(`t.click('[data-action="end-review"]')`);
+    check('"End" in the middle shows the result so far', await page.eval(`return t.text('.hero-label') === 'Review done' && t.text('#reviewScore') === '1/2'`), await page.eval(`return t.text('#view-review')`));
+    await page.eval(`t.endReview(); t.click('[data-action="mode-normal"]')`);
 
     console.log('\nKhmer meaning hidden until asked');
-    await page.eval(`const d = t.data(); d.cards.find(c => c.word === 'resilient').nextReview = t.today();
-      d.cards.forEach(c => { if (c.word !== 'resilient') c.nextReview = t.plus(1); }); localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
-    await page.reload();
+    await reviewOnly(['resilient']);
     await page.eval(`t.click('[data-action="start-review"]'); t.key(' ')`);
     check('Khmer hidden by default', await page.eval(`return t.$('.khmer-box').hidden`));
     await page.eval(`t.click('[data-action="toggle-khmer"]')`);
     check('"Show Khmer" reveals it', await page.eval(`return !t.$('.khmer-box').hidden && t.text('.khmer-box') === 'ធន់'`));
-    await page.eval(`t.click('[data-action="end-review"]')`);
+    await page.eval(`t.endReview()`);
 
     console.log('\nReview only one tag');
-    // Due now: resilient (reading, week 2) and rapidly (week 1). Nothing else.
-    await page.eval(`const d = t.data(); d.cards.forEach(c => { c.nextReview = (c.word === 'resilient' || c.word === 'rapidly') ? t.today() : t.plus(1); });
-      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
-    await page.reload();
-    check('tag dropdown on the Review tab, "All tags" by default', await page.eval(`return t.$('#reviewTag').value === '' && t.text('.hero-num') === '2'`));
-    check('each tag shows how many are due', await page.eval(`const o = [...t.$('#reviewTag').options].map(o => o.textContent); return o.includes('All tags (2 due)') && o.includes('week 2 (1 due)') && o.includes('week 1 (1 due)')`),
+    await reviewOnly([]);
+    check('tag dropdown on the Review tab, "All tags" by default', await page.eval(`return t.$('#reviewTag').value === '' && t.text('.hero-num') === '21'`));
+    check('each tag shows how many cards it has', await page.eval(`const o = [...t.$('#reviewTag').options].map(o => o.textContent); return o.includes('All tags (21)') && o.includes('week 2 (1)') && o.includes('week 1 (20)')`),
       await page.eval(`return [...t.$('#reviewTag').options].map(o => o.textContent)`));
     await page.eval(`t.$('#reviewTag').value = 'week 2'; t.$('#reviewTag').dispatchEvent(new Event('change', { bubbles: true }))`);
-    check('choosing "week 2" shows only its due cards', await page.eval(`return t.text('.hero-num') === '1' && t.text('.hero-label') === 'card due today in “week 2”'`));
+    check('choosing "week 2" shows only its cards', await page.eval(`return t.text('.hero-num') === '1' && t.text('.hero-label') === 'card in “week 2”'`), await page.eval(`return t.text('.hero-label')`));
     await page.shot('17-review-tag');
     await page.reload();
     check('tag choice remembered after reload', await page.eval(`return t.$('#reviewTag').value === 'week 2' && t.text('.hero-num') === '1'`));
+    const rapidlyBefore = await page.eval(`return JSON.stringify(t.card('rapidly'))`);
     await page.eval(`t.click('[data-action="start-review"]')`);
     check('review session has only the week 2 card', await page.eval(`return t.text('.session-count') === '1 left' && t.text('.card-word').startsWith('resilient')`));
     await page.eval(`t.key(' '); t.key('2')`);
-    check('session done after that one card', await page.eval(`return t.text('.hero-label') === 'Session done'`));
-    await page.eval(`t.click('[data-action="end-review"]')`);
-    check('then nothing due in that tag, other tags mentioned', await page.eval(`return t.text('.hero-num') === '0' && t.$('[data-action="start-review"]').disabled && t.text('#view-review .hero').includes('1 card due in other tags')`),
-      await page.eval(`return t.text('#view-review .hero')`));
-    check('the week 1 card was not touched', await page.eval(`return t.card('rapidly').nextReview === t.today()`));
+    check('result after that one card', await page.eval(`return t.text('.hero-label') === 'Review done' && t.text('#reviewScore') === '1/1'`));
+    await page.eval(`t.endReview()`);
+    check('the same card can be reviewed again any time', await page.eval(`return t.text('.hero-num') === '1' && !!t.$('#startReviewBtn')`));
+    check('cards in other tags were not touched', await page.eval(`return JSON.stringify(t.card('rapidly'))`) === rapidlyBefore);
     await page.eval(`t.$('#reviewTag').value = ''; t.$('#reviewTag').dispatchEvent(new Event('change', { bubbles: true }))`);
-    check('back to "All tags"', await page.eval(`return t.text('.hero-num') === '1' && t.data().settings.reviewTag === ''`));
+    check('back to "All tags"', await page.eval(`return t.text('.hero-num') === '21' && t.data().settings.reviewTag === ''`));
 
     console.log('\nSkip to the next word');
     await page.eval(`t.click('#askSentence')`);
     check('"ask for a sentence" switched off', await page.eval(`return t.data().settings.askSentence === false && !t.$('#askSentence').checked`));
-    // Due now: rapidly, hardy, humble. hardy and humble have no sentence.
-    await page.eval(`const d = t.data(); d.cards.forEach(c => { c.nextReview = ['rapidly', 'hardy', 'humble'].includes(c.word) ? t.today() : t.plus(1); });
-      d.cards.find(c => c.word === 'hardy').example = ''; d.cards.find(c => c.word === 'humble').example = '';
-      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
-    await page.reload();
+    // hardy and humble have no sentence
+    await reviewOnly(['rapidly', 'hardy', 'humble'], `if (c.word !== 'rapidly') c.example = '';`);
     check('switch stays off after reload', await page.eval(`return !t.$('#askSentence').checked`));
     await page.eval(`t.click('[data-action="mode-normal"]'); t.click('[data-action="start-review"]')`);
     await sleep(150);
@@ -354,29 +356,33 @@ async function run() {
     const before1 = await page.eval(`return JSON.stringify(t.card(${JSON.stringify(skipped1)}))`);
     await page.eval(`t.click('[data-action="skip-card"]')`);
     check('Skip on the front goes to the next word', await page.eval(`return t.text('.session-count') === '2 left' && !t.$('#flashcard').classList.contains('flipped')`) && (await cardWord()) !== skipped1);
-    check('skipped card not graded (box and date unchanged)', await page.eval(`return JSON.stringify(t.card(${JSON.stringify(skipped1)}))`) === before1);
+    check('skipped card not graded (nothing changed)', await page.eval(`return JSON.stringify(t.card(${JSON.stringify(skipped1)}))`) === before1);
     // Skip from the back too, using the S key
     const skipped2 = await cardWord();
+    const before2 = await page.eval(`return JSON.stringify(t.card(${JSON.stringify(skipped2)}))`);
     await page.eval(`t.key(' ')`);
     await sleep(450);
     await page.shot('20-skip-back');
     await page.eval(`t.key('s')`);
     check('S key skips from the back of the card', await page.eval(`return t.text('.session-count') === '1 left' && !t.$('#flashcard').classList.contains('flipped')`));
+    check('second skipped card not graded either', await page.eval(`return JSON.stringify(t.card(${JSON.stringify(skipped2)}))`) === before2);
     const last = await cardWord();
+    const lastBefore = await page.eval(`return t.card(${JSON.stringify(last)}).timesCorrect`);
     await page.eval(`t.key(' '); t.key('2')`);
-    check('session done shows "Skipped: 2"', await page.eval(`return t.text('.hero-label') === 'Session done' && t.text('#view-review .hero').includes('Skipped: 2')`),
+    check('result shows "Skipped: 2"', await page.eval(`return t.text('.hero-label') === 'Review done' && t.text('#view-review .hero').includes('Skipped: 2')`),
       await page.eval(`return t.text('#view-review .hero')`));
-    check('skipped cards are still due', await page.eval(`return [${JSON.stringify(skipped1)}, ${JSON.stringify(skipped2)}].every(w => t.card(w).nextReview === t.today())`));
-    check('the graded card moved on', await page.eval(`return t.card(${JSON.stringify(last)}).nextReview !== t.today()`));
-    await page.eval(`t.click('[data-action="end-review"]')`);
-    check('home shows the 2 skipped cards due', await page.eval(`return t.text('.hero-num') === '2'`));
+    check('the graded card was counted', await page.eval(`return t.card(${JSON.stringify(last)}).timesCorrect`) === lastBefore + 1);
+    await page.eval(`t.endReview()`);
+    check('home still shows all 3 cards', await page.eval(`return t.text('.hero-num') === '3'`));
     // Reverse mode: Skip works there too
     await page.eval(`t.click('[data-action="mode-reverse"]'); t.click('[data-action="start-review"]')`);
     await sleep(100);
     await page.eval(`t.click('[data-action="skip-card"]')`);
-    check('Skip works in Reverse mode', await page.eval(`return t.text('.session-count') === '1 left' && !!t.$('#reverseInput')`));
-    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-normal"]')`);
-    check('both still due after skipping in Reverse', await page.eval(`return t.text('.hero-num') === '2'`));
+    check('Skip works in Reverse mode', await page.eval(`return t.text('.session-count') === '2 left' && !!t.$('#reverseInput')`));
+    await page.eval(`t.click('[data-action="end-review"]')`);
+    check('"End" after only skipping goes straight home', await page.eval(`return !!t.$('#reviewTag')`));
+    await page.eval(`t.click('[data-action="mode-normal"]')`);
+    await reviewOnly(null);
 
     console.log('\nQuiz');
     const boxesBeforeQuiz = JSON.stringify(await page.eval(`return t.data().cards.map(c => [c.word, c.box, c.nextReview])`));
@@ -442,7 +448,8 @@ async function run() {
     await page.eval(`const d = t.data();
       d.cards.forEach(c => { c.nextReview = t.plus(1); });
       const c = d.cards.find(c => c.word === 'considerably');
-      Object.assign(c, { meaning: 'a lot. e.g. Smartphone use rose considerably between 2016 and 2026.', example: '', tags: ['eg test'], nextReview: t.today() });
+      Object.assign(c, { meaning: 'a lot. e.g. Smartphone use rose considerably between 2016 and 2026.', example: '', tags: ['eg test'] });
+      d.settings.reviewTag = 'eg test';
       localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
     await page.reload();
     await page.eval(`t.click('.tab[data-view="quiz"]'); t.$('#quizTag').value = 'eg test'; t.$('#quizTag').dispatchEvent(new Event('change', { bubbles: true })); t.click('[data-action="start-quiz"]')`);
@@ -464,12 +471,13 @@ async function run() {
     check('reverse review clue hides the word too', await page.eval(`return t.text('.reverse-clue')`) === 'a lot. e.g. Smartphone use rose ____ between 2016 and 2026.');
     await page.eval(`t.click('[data-action="give-up"]')`);
     check('after answering, the full meaning is shown', await page.eval(`return t.$('#view-review').textContent.includes('rose considerably between')`));
-    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-normal"]')`);
+    await page.eval(`t.endReview(); t.click('[data-action="mode-normal"]')`);
+    await reviewOnly(null);
 
     console.log('\nStats');
     await page.eval(`t.click('.tab[data-view="stats"]')`);
     const tiles = await page.eval(`return [...document.querySelectorAll('.tile b')].map(b => b.textContent)`);
-    check('total, due, streak, accuracy tiles', tiles[0] === '21' && tiles[2] === '1' && /%$/.test(tiles[3]), tiles);
+    check('total, box 5, streak, accuracy tiles', tiles[0] === '21' && tiles[2] === '1' && /%$/.test(tiles[3]), tiles);
     const bars = await page.eval(`return [...document.querySelectorAll('.box-row .val')].map(v => Number(v.textContent))`);
     check('bar chart has 5 boxes adding up to 21', bars.length === 5 && bars.reduce((a, b) => a + b, 0) === 21, bars);
     await page.shot('12-stats');
@@ -671,12 +679,9 @@ async function run() {
     await setSelect('#cardType', '');
 
     console.log('\nReview paraphrase cards (type a paraphrase, then flip)');
-    // Only the new paraphrase and phrase cards are due
-    await page.eval(`const d = t.data(); d.cards.forEach(c => { if (c.type !== 'paraphrase' && c.type !== 'phrase') c.nextReview = t.plus(3); });
-      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
     await page.reload();
     await page.eval(`t.click('[data-action="mode-normal"]')`);
-    check('Review tab has a card type filter', await page.eval(`const o = [...t.$('#reviewType').options].map(o => o.textContent); return o.includes('Paraphrase (2 due)') && o.includes('Phrase (3 due)') && o.includes('All types (5 due)')`),
+    check('Review tab has a card type filter', await page.eval(`const o = [...t.$('#reviewType').options].map(o => o.textContent); return o.includes('Paraphrase (2)') && o.includes('Phrase (3)') && o.includes('All types (8)')`),
       await page.eval(`return [...t.$('#reviewType').options].map(o => o.textContent)`));
     await setSelect('#reviewType', 'paraphrase');
     check('choosing Paraphrase shows only those', await page.eval(`return t.text('.hero-num') === '2' && t.text('.hero-label').includes('(Paraphrase cards)') && t.data().settings.reviewType === 'paraphrase'`),
@@ -695,19 +700,19 @@ async function run() {
     await sleep(450);
     await page.shot('26-paraphrase-back');
     await page.eval(`t.key('2')`);
-    check('paraphrase card graded like any card: box 2', await page.eval(`return t.card(${JSON.stringify(pw)}).box === 2 && t.card(${JSON.stringify(pw)}).firstReviewed === t.today()`));
+    check('paraphrase card graded like any card: box 2', await page.eval(`return t.card(${JSON.stringify(pw)}).box === 2`));
     pw = await frontWord();
     await page.eval(`t.type('#paraInput', 'zzz'); t.click('[data-action="flip"]')`);
     check('a paraphrase not on the list is shown as such; you still grade it', await page.eval(`return t.text('#paraResult').includes('is not on the list') && !!t.$('[data-action="again"]')`));
     await page.eval(`t.click('[data-action="again"]')`);
-    check('"Again" works for paraphrase cards', await page.eval(`return t.card(${JSON.stringify(pw)}).box === 1 && t.card(${JSON.stringify(pw)}).nextReview === t.plus(1)`));
+    check('"Again" works for paraphrase cards', await page.eval(`return t.card(${JSON.stringify(pw)}).box === 1`));
     // The repeat: flip with Space without typing anything
     await sleep(50);
     await page.eval(`t.key(' ')`);
     check('Space flips without typing; no result line', await page.eval(`return t.$('#flashcard').classList.contains('flipped') && t.text('#paraResult') === ''`));
     await page.eval(`t.key('2')`);
-    check('paraphrase session done', await page.eval(`return t.text('.hero-label') === 'Session done'`));
-    await page.eval(`t.click('[data-action="end-review"]')`);
+    check('paraphrase review done', await page.eval(`return t.text('.hero-label') === 'Review done'`));
+    await page.eval(`t.endReview()`);
 
     console.log('\nReview phrase cards');
     await setSelect('#reviewType', 'phrase');
@@ -721,12 +726,9 @@ async function run() {
       (phCard.useIn.length === 0 || await page.eval(`return t.text('.use-in').includes(${JSON.stringify(phCard.useIn[0])})`)));
     await sleep(450);
     await page.shot('27-phrase-back');
-    await page.eval(`t.click('[data-action="end-review"]')`);
+    await page.eval(`t.endReview()`);
 
     console.log('\nReverse mode: paraphrase and phrase cards');
-    await page.eval(`const d = t.data(); d.cards.forEach(c => { if (c.type === 'paraphrase' || c.type === 'phrase') c.nextReview = t.today(); });
-      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
-    await page.reload();
     await page.eval(`t.click('[data-action="mode-reverse"]')`);
     await setSelect('#reviewType', 'paraphrase');
     await page.eval(`t.click('[data-action="start-review"]')`);
@@ -747,7 +749,7 @@ async function run() {
     check('a near miss shows the spelling against the closest paraphrase', await page.eval(`return t.text('.verdict') === 'Not quite' && document.querySelectorAll('.spell .wrong').length > 0 && document.querySelectorAll('.syn-list li').length >= 2`));
     await page.shot('28-reverse-paraphrase');
     check('wrong paraphrase = Again: box 1', await page.eval(`return t.card(${JSON.stringify(rclue)}).box === 1`));
-    await page.eval(`t.click('[data-action="end-review"]')`);
+    await page.eval(`t.endReview()`);
     await setSelect('#reviewType', 'phrase');
     await page.eval(`t.click('[data-action="start-review"]')`);
     await sleep(100);
@@ -756,7 +758,7 @@ async function run() {
     check('reverse phrase: meaning shown, type the phrase', await page.eval(`return t.$('#reverseInput').placeholder === 'Type the phrase'`));
     await page.eval(`t.type('#reverseInput', ${JSON.stringify(ptarget)}); t.submit('#reverseForm')`);
     check('typing the phrase right is correct', await page.eval(`return t.text('.verdict').startsWith('Correct!')`));
-    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-normal"]')`);
+    await page.eval(`t.endReview(); t.click('[data-action="mode-normal"]')`);
     await setSelect('#reviewType', '');
 
     console.log('\nQuiz: card type filter and paraphrase questions');
@@ -789,62 +791,53 @@ async function run() {
     await page.eval(`t.click('[data-action="quit-quiz"]')`);
     await setSelect('#quizType', '');
 
-    console.log('\nDaily limit on new cards');
-    // 8 new word cards and nothing else due
-    // (cards reviewed earlier in this test count as started on another day)
-    await page.eval(`const d = t.data(); d.cards.forEach(c => { c.nextReview = t.plus(2); if (c.firstReviewed) c.firstReviewed = t.plus(-1); });
-      for (let i = 0; i < 8; i++) d.cards.push(FlashLogic.makeCard({ word: 'newword' + i, meaning: 'm' + i }, t.today()));
-      d.settings.newPerDay = 5; d.settings.reviewTag = ''; d.settings.reviewType = '';
+    console.log('\nReview any time: no deadlines, result at the end');
+    await page.eval(`const d = t.data(); d.settings.reviewTag = 'week 5'; d.settings.reviewType = ''; d.settings.reverse = false;
       localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
     await page.reload();
     await page.eval(`t.click('.tab[data-view="review"]')`);
-    check('limit 5: 5 of the 8 new cards due today, 3 wait', await page.eval(`return t.$('#newPerDay').value === '5' && t.text('.hero-num') === '5' && t.text('#newLine').includes('3 more new wait')`),
-      await page.eval(`return [t.text('.hero-num'), t.text('#newLine')]`));
-    await page.eval(`t.click('[data-action="start-review"]')`);
-    for (let i = 0; i < 5; i++) { await page.eval(`t.key(' '); t.key('2')`); await sleep(30); }
-    check('5 new cards reviewed', await page.eval(`return t.text('.hero-label') === 'Session done' && t.data().cards.filter(c => c.firstReviewed === t.today() && c.word.startsWith('newword')).length === 5`));
+    check('"week 5" shows all 4 of its cards, even ones just reviewed', await page.eval(`return t.text('.hero-num') === '4' && t.text('#startReviewBtn') === 'Review 4 cards'`),
+      await page.eval(`return [t.text('.hero-num'), t.text('#startReviewBtn')]`));
+    await page.eval(`t.click('#startReviewBtn')`);
+    for (let i = 0; i < 4; i++) { await page.eval(`t.key(' '); t.key('2')`); await sleep(30); }
+    check('result: 4/4', await page.eval(`return t.text('.hero-label') === 'Review done' && t.text('#reviewScore') === '4/4' && !t.$('#missedList')`));
+    await page.shot('31-review-result');
+    await page.eval(`t.click('#view-review [data-action="start-review"]')`);
+    check('"Review these cards again" starts straight away with all 4', await page.eval(`return t.text('.session-count') === '4 left'`));
+    await page.eval(`t.key(' '); t.key('1')`);
+    await sleep(30);
     await page.eval(`t.click('[data-action="end-review"]')`);
-    check('after that, the rest wait for tomorrow', await page.eval(`return t.text('.hero-num') === '0' && t.text('#view-review .hero').includes('limit of 5 new cards. 3 more new cards will come tomorrow')`),
-      await page.eval(`return t.text('#view-review .hero')`));
-    await page.shot('30-limit-reached');
-    await setSelect('#newPerDay', '10');
-    check('raising the limit to 10 lets the other 3 in today', await page.eval(`return t.text('.hero-num') === '3'`));
+    check('"End" shows the result so far, with the card to work on', await page.eval(`return t.text('#reviewScore') === '0/1' && document.querySelectorAll('#missedList li').length === 1`));
+    await page.eval(`t.endReview()`);
+    check('back home, all 4 still there to review', await page.eval(`return t.text('.hero-num') === '4' && !!t.$('#startReviewBtn')`));
+
+    console.log('\nA tag + type with no cards says why, with a fix');
+    await setSelect('#reviewType', 'word');
+    check('no word cards in "week 5": message says what the tag has', await page.eval(`return t.text('.hero-num') === '0' && !t.$('#startReviewBtn') &&
+      t.text('#reviewEmpty').includes('No word cards in “week 5”.') && t.text('#reviewEmpty').includes('This tag has 2 paraphrase, 2 phrase cards.')`),
+      await page.eval(`return t.text('#reviewEmpty')`));
+    await page.shot('32-review-empty');
+    await page.eval(`t.click('[data-action="review-all-types"]')`);
+    check('"All types" fixes it', await page.eval(`return t.data().settings.reviewType === '' && t.text('.hero-num') === '4' && !!t.$('#startReviewBtn')`));
+    await setSelect('#reviewType', 'word');
+    await page.eval(`t.click('[data-action="review-all-tags"]')`);
+    check('"All tags" fixes it too', await page.eval(`return t.data().settings.reviewTag === '' && t.text('.hero-num') === '3'`));
+    await setSelect('#reviewType', '');
+    await page.eval(`t.click('.tab[data-view="quiz"]')`);
+    await setSelect('#quizTag', 'week 5');
+    await setSelect('#quizType', 'word');
+    check('quiz: same help when a tag + type is empty', await page.eval(`return !t.$('[data-action="start-quiz"]') && t.text('#quizEmpty').includes('No word cards in “week 5”.')`),
+      await page.eval(`return t.text('#view-quiz')`));
+    await page.eval(`t.click('[data-action="quiz-all-types"]')`);
+    check('quiz "All types" fixes it', await page.eval(`return t.data().settings.quizType === '' && !!t.$('[data-action="start-quiz"]')`));
+
+    console.log('\nStats without due dates');
     await page.eval(`t.click('.tab[data-view="stats"]')`);
-    check('stats: cards per type and new cards today', await page.eval(`return t.text('#typeCounts') === 'Words: 11 · Paraphrases: 2 · Phrases: 3' && t.text('#view-stats').includes('New cards started today: 5 of 10')`),
-      await page.eval(`return [t.text('#typeCounts')]`));
+    check('stats: cards per type, no "due"', await page.eval(`return t.text('#typeCounts') === 'Words: 3 · Paraphrases: 2 · Phrases: 3' && !/\\bdue\\b/i.test(t.text('#view-stats'))`),
+      await page.eval(`return [t.text('#typeCounts'), t.text('#view-stats')]`));
     await page.eval(`t.click('.tab[data-view="review"]')`);
     const w2 = await page.eval(`return document.documentElement.scrollWidth`);
-    check('review home with the new filters fits in 390px', w2 <= 390, w2);
-
-    console.log('\nPractice any time (due or not)');
-    await page.eval(`const d = t.data(); d.cards.forEach(c => { c.nextReview = t.plus(4); }); d.settings.reviewType = 'paraphrase'; d.settings.reverse = false;
-      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
-    await page.reload();
-    check('nothing due, but "Practise all 2 cards" is there', await page.eval(`return t.text('.hero-num') === '0' && t.$('[data-action="start-review"]').disabled &&
-      t.text('#practiceBtn') === 'Practise all 2 cards' && t.$('#practiceBtn').classList.contains('primary')`), await page.eval(`return t.text('#practiceBtn')`));
-    await page.shot('31-practice-home');
-    const before = await page.eval(`const d = t.data(); return JSON.stringify([d.cards, d.reviewDays])`);
-    await page.eval(`t.click('#practiceBtn')`);
-    check('practice starts with every card in the filter', await page.eval(`return t.text('.session-count') === '2 left' && !!t.$('#practiceNote')`));
-    await page.eval(`t.key(' ')`);
-    await page.eval(`t.key('1')`);
-    check('"Again" in practice re-queues the card', await page.eval(`return t.text('.session-count') === '2 left'`), await page.eval(`return t.text('.session-count')`));
-    for (let i = 0; i < 5; i++) {
-      if (await page.eval(`return !t.$('#flashcard')`)) break;
-      await page.eval(`t.key(' '); t.key('2')`);
-      await sleep(30);
-    }
-    check('practice done screen', await page.eval(`return t.text('.hero-label') === 'Practice done' && t.text('#view-review .hero').includes("Practice doesn't change your boxes") && !!t.$('[data-action="start-practice"]')`),
-      await page.eval(`return t.text('#view-review .hero')`));
-    await page.shot('32-practice-done');
-    check('practice changed no boxes, dates, counts or review days', await page.eval(`const d = t.data(); return JSON.stringify([d.cards, d.reviewDays])`) === before);
-    // Reverse mode practice
-    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-reverse"]'); t.click('#practiceBtn')`);
-    await sleep(100);
-    await page.eval(`t.click('[data-action="give-up"]')`);
-    check('reverse practice: answer shown, no box message', await page.eval(`return t.text('.verdict') === 'The paraphrases are' && t.text('#view-review .panel').includes('end of this practice') && !t.text('#view-review .panel').includes('Back to Box 1')`));
-    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-normal"]')`);
-    check('reverse practice changed nothing either', await page.eval(`const d = t.data(); return JSON.stringify([d.cards, d.reviewDays])`) === before);
+    check('review home fits in 390px', w2 <= 390, w2);
 
     console.log('\nDark mode screenshot');
     await page.eval(`document.documentElement.dataset.theme = 'dark'; t.click('.tab[data-view="stats"]')`);

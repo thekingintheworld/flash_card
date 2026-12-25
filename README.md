@@ -1,6 +1,6 @@
 # IELTS Flashcards
 
-A flashcard web app for learning IELTS vocabulary, paraphrases and useful phrases, with spaced repetition (a Leitner system with 5 boxes).
+A flashcard web app for learning IELTS vocabulary, paraphrases and useful phrases. Review or quiz any of your cards at any time, by tag and card type; each card has a box (1–5) that shows how well you know it.
 It's a single page: no login, no ads, no server. Your cards are saved in your browser, so it works offline.
 
 ## Run it
@@ -45,7 +45,7 @@ When you upload a new version, open the app twice to see it (the first open refr
 
 ## How it works
 
-**Three card types.** All of them use the same boxes, the same daily limit and the same review screen.
+**Three card types.** All of them use the same boxes and the same review screen.
 
 | Type | Front | Back |
 |------|-------|------|
@@ -55,27 +55,19 @@ When you upload a new version, open the app twice to see it (the first open refr
 
 Choose the type at the top of the **Add card** form or the **Bulk import** box. The **Card type** filter (All / Word / Paraphrase / Phrase) is on the Cards, Review and Quiz tabs.
 
-**Review (Leitner boxes)**
+**Review: any card, any time**
 
-| Box | Reviewed every |
-|-----|----------------|
-| 1 | day |
-| 2 | 2 days |
-| 3 | 4 days |
-| 4 | 7 days |
-| 5 | 14 days |
+There are no due dates and no daily limit. Every review goes through **all** the cards in the tag and type you choose, in random order, as often as you like.
 
-- New cards start in Box 1 and are due straight away, up to the daily limit.
-- **New cards per day** (Review tab, default **10**): the most cards you start for the first time each day. Cards you have reviewed before always come when they're due. Extra new cards wait for the next days (oldest first). The limit counts all card types and tags together. Choose *No limit* to see every new card at once. Raising the limit lets more in straight away.
-- **Tag** and **Type** (top of the Review tab): choose *All tags* or one tag, e.g. *week 2*, and *All types* or one card type. The number and **Review today** then cover only those cards. Each choice shows how many are due, and your choices are remembered.
-- **Got it** moves a card up one box (Box 5 stays in Box 5). Its next review is today + that box's interval.
-- **Again** moves a card back to Box 1, due tomorrow, and shows it again at the end of today's session. That repeat is practice only: getting it right doesn't move it up, so it stays in Box 1 for tomorrow.
+- **Tag** and **Type** (top of the Review tab): choose *All tags* or one tag, e.g. *week 2*, and *All types* or one card type. Each choice shows how many cards it has, and your choices are remembered. **Review N cards** starts the review.
+- If a tag + type has no cards (for example *Paraphrase* in a tag that only has word cards), the Review tab says so, tells you what that tag does have, and gives you **All types** / **All tags** buttons. The Quiz tab does the same.
+- **Boxes** show how well you know a card: **Got it** moves it up one box (Box 5 stays in Box 5), **Again** sends it back to Box 1 and shows it again at the end of this review. That repeat is practice only, so it stays in Box 1. Use **Sort: Lowest box** on the Cards tab to see the cards you know least.
+- **The result** comes at the end: your score (right first time), Got it / Again / Skipped, and a **To work on** list of the cards you pressed Again for. **Review these cards again** starts the same review straight away. **End** in the middle of a review shows the result so far.
 - **Normal mode:** you see the word (and partner word, e.g. *vulnerable (to)*), recall the meaning, then tap the card or press **Space** to flip. On a keyboard: **1** or **←** = Again, **2** or **→** = Got it.
 - **Paraphrase cards:** you see the phrase. Say a paraphrase, or type one in the box under the card (it's optional), then flip (Enter in the box, **Show answer**, a tap on the card or **Space**). If you typed something, the back tells you whether it's on the list and highlights it. You still press Got it or Again yourself.
 - **Phrase cards:** like word cards; the back also shows where to use the phrase.
 - **Reverse mode:** you see the meaning and type the word (or the phrase, for phrase cards). Spelling must match exactly (capital letters don't matter). Wrong letters are highlighted. A correct answer counts as *Got it*, a wrong one as *Again*. For **paraphrase cards** you see the phrase and type any one of its paraphrases. Any listed one is right. If your answer is close to one of them, the spelling mistakes are shown.
-- **Practise all N cards** (Review tab, under Review today): go through every card in the chosen tag and type at any time, due or not, as often as you like. It works in Normal and Reverse mode, and *Again* still brings a card back at the end. Practice **doesn't change** your boxes, review dates, right/wrong counts or streak, so your real review schedule stays the same. If you got a card wrong in practice, it still comes up on its review day as usual.
-- **Skip** (next to **End** at the top) goes straight to the next word: no flipping, grading or typing needed. On a keyboard, press **S**. It works in both modes. A skipped card isn't marked right or wrong and stays due, so it comes back in your next review. The end-of-session summary shows how many you skipped.
+- **Skip** (next to **End** at the top) goes straight to the next word: no flipping, grading or typing needed. On a keyboard, press **S**. It works in both modes. A skipped card isn't marked right or wrong. The result shows how many you skipped.
 - Cards without your own example sentence show *"No example sentence yet"* with a **Write one** button on the back. The pop-up asking for a sentence is **off by default**. To turn it back on, tick *"Ask me to write an example sentence for cards that have none"* on the Review tab. When it's on, the edit form opens for those cards with *"Write your own example sentence first!"*, and you can write one or tap **Skip for now**.
 - **Show Khmer** reveals the Khmer meaning, which is hidden by default.
 
@@ -99,7 +91,7 @@ When you chose a card type, the first line says so, e.g. `Quiz 24 Dec 2026 | wee
 
 If the browser blocks copying, the text appears in a box so you can select it and copy it by hand.
 
-**Stats:** total cards, cards due today, cards in each box, review streak (days in a row with at least one review; it stays alive until the end of today if you reviewed yesterday), accuracy (first answers in reviews: right ÷ all), cards of each type, and how many new cards you started today.
+**Stats:** total cards, cards known well (Box 5), cards in each box, review streak (days in a row with at least one review; it stays alive until the end of today if you reviewed yesterday), accuracy (first answers in reviews: right ÷ all) and cards of each type.
 
 **Delete several cards:** on the Cards tab, tap **Select**, tap the cards you want (or **Select all** for every card the current search or tag filter shows), then **Delete**. Changing the filter takes hidden cards out of the selection, so you only delete cards you can see. Press **Done**, **✕** or **Esc** to stop selecting.
 

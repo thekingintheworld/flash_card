@@ -528,3 +528,276 @@ test('the "ask for a sentence" setting is off unless saved as on', () => {
   assert.equal(L.normalizeState({ cards: [], settings: { askSentence: 'yes' } }).settings.askSentence, false);
   assert.equal(L.normalizeState({ cards: [], settings: { askSentence: true } }).settings.askSentence, true);
 });
+
+/* ---------- Card types: paraphrase and phrase ---------- */
+
+test('old cards without a type are word cards; type, formality and use-in are kept', () => {
+  assert.equal(L.normalizeCard({ word: 'rapidly', meaning: 'fast' }, TODAY).type, 'word');
+  assert.equal(L.normalizeCard({ word: 'x', meaning: 'y', type: 'nonsense' }, TODAY).type, 'word');
+  const p = L.normalizeCard({ word: 'a lot of', meaning: 'many / numerous', type: 'paraphrase', formality: 'Formal', partner: 'x' }, TODAY);
+  assert.equal(p.type, 'paraphrase');
+  assert.equal(p.formality, 'formal');
+  assert.equal(p.partner, '', 'only word cards have a partner word');
+  const ph = L.normalizeCard({ word: 'play a vital role in', meaning: 'be important', type: 'phrase', useIn: ['Speaking', 'Writing Task 2', 'bad'] }, TODAY);
+  assert.deepEqual(ph.useIn, ['Writing Task 2', 'Speaking']);
+  assert.equal(L.normalizeCard({ word: 'x', meaning: 'y', formality: 'posh' }, TODAY).formality, '');
+});
+
+test('parseSynonyms splits on "/", trims and drops repeats', () => {
+  assert.deepEqual(L.parseSynonyms(' a large number of /a great deal of/ numerous / Numerous / '), ['a large number of', 'a great deal of', 'numerous']);
+  assert.deepEqual(L.parseSynonyms(''), []);
+});
+
+test('matchSynonym accepts any listed paraphrase, any case, brackets optional', () => {
+  const syns = ['a large number of', 'a great deal of (+ uncountable)', 'numerous'];
+  assert.equal(L.matchSynonym('NUMEROUS', syns), 'numerous');
+  assert.equal(L.matchSynonym('  a  large number of. ', syns), 'a large number of');
+  assert.equal(L.matchSynonym('a great deal of', syns), 'a great deal of (+ uncountable)');
+  assert.equal(L.matchSynonym('a great deal of (+ uncountable)', syns), 'a great deal of (+ uncountable)');
+  assert.equal(L.matchSynonym('many', syns), null);
+  assert.equal(L.matchSynonym('', syns), null);
+  assert.equal(L.matchSynonym('numerus', syns), null, 'spelling must be right');
+  assert.deepEqual(L.closestSynonym('numerus', syns), { synonym: 'numerous', distance: 1 });
+});
+
+test('parseUseIn understands full names and short forms', () => {
+  assert.deepEqual(L.parseUseIn('Writing Task 2 / Speaking').list, ['Writing Task 2', 'Speaking']);
+  assert.deepEqual(L.parseUseIn('speaking, task 1').list, ['Writing Task 1', 'Speaking']);
+  assert.deepEqual(L.parseUseIn('WT1 and W2').list, ['Writing Task 1', 'Writing Task 2']);
+  assert.deepEqual(L.parseUseIn('Speaking Part 2').list, ['Speaking']);
+  assert.deepEqual(L.parseUseIn('').list, []);
+  assert.deepEqual(L.parseUseIn('Task 2 / Reading').unknown, ['Reading']);
+});
+
+test('bulk import paraphrase cards: phrase | paraphrases | example | tag', () => {
+  const r = L.parseBulk([
+    'a lot of | a large number of / a great deal of / numerous | Numerous studies show this. | week 3',
+    'get better | improve / make progress',
+    'big | large / huge | formal | It was a huge success. | week 3',
+    'show | demonstrate / illustrate | An example. | week 3 | neutral',
+    'nothing here |  ',
+    'no bar'
+  ].join('\n'), [], ['paraphrase'], TODAY, 'paraphrase');
+  assert.equal(r.cards.length, 4);
+  const [a, b, c, d] = r.cards;
+  assert.equal(a.type, 'paraphrase');
+  assert.equal(a.word, 'a lot of');
+  assert.equal(a.meaning, 'a large number of / a great deal of / numerous');
+  assert.deepEqual(L.synonymsOf(a), ['a large number of', 'a great deal of', 'numerous']);
+  assert.equal(a.example, 'Numerous studies show this.');
+  assert.deepEqual(a.tags, ['week 3', 'paraphrase']);
+  assert.equal(a.formality, '');
+  assert.equal(b.example, '');
+  assert.deepEqual(b.tags, ['paraphrase']);
+  assert.equal(c.formality, 'formal', 'formality column found by its value');
+  assert.equal(c.example, 'It was a huge success.');
+  assert.deepEqual(c.tags, ['week 3', 'paraphrase']);
+  assert.equal(d.formality, 'neutral', 'formality column can be last');
+  assert.deepEqual(d.tags, ['week 3', 'paraphrase']);
+  assert.deepEqual(r.errors.map(e => [e.line, e.reason]), [[5, 'no paraphrases'], [6, 'missing "|"']]);
+});
+
+test('bulk import phrase cards: phrase | meaning | use in | example | tag', () => {
+  const r = L.parseBulk([
+    'play a vital role in | be very important for | Writing Task 2 / Speaking | Teachers play a vital role in society. | week 3',
+    'there was a sharp rise in | something went up fast | Task 1',
+    'on the other hand | showing the opposite | | | linking',
+    'in my view | I think | Reading | x | y'
+  ].join('\n'), [], [], TODAY, 'phrase');
+  assert.equal(r.cards.length, 3);
+  const [a, b, c] = r.cards;
+  assert.equal(a.type, 'phrase');
+  assert.deepEqual(a.useIn, ['Writing Task 2', 'Speaking']);
+  assert.equal(a.example, 'Teachers play a vital role in society.');
+  assert.deepEqual(a.tags, ['week 3']);
+  assert.deepEqual(b.useIn, ['Writing Task 1']);
+  assert.deepEqual(b.tags, []);
+  assert.deepEqual(c.useIn, []);
+  assert.deepEqual(c.tags, ['linking']);
+  assert.equal(r.errors.length, 1);
+  assert.equal(r.errors[0].line, 4);
+  assert.match(r.errors[0].reason, /Reading/);
+});
+
+test('bulk import updates a card of the same type only', () => {
+  const word = L.makeCard({ word: 'a lot of', meaning: 'many' }, TODAY);
+  const para = Object.assign(L.makeCard({ type: 'paraphrase', word: 'a lot of', meaning: 'many', example: 'Old one.' }, TODAY), { box: 3 });
+  const r = L.parseBulk('a lot of | numerous / plenty of | formal | | week 4', [word, para], [], TODAY, 'paraphrase');
+  assert.equal(r.cards.length, 0);
+  assert.equal(r.updates.length, 1);
+  const u = r.updates[0];
+  assert.equal(u.previous.id, para.id, 'the word card with the same text is left alone');
+  assert.deepEqual(u.changes, ['meaning', 'tags', 'formality']);
+  assert.equal(u.card.meaning, 'numerous / plenty of');
+  assert.equal(u.card.example, 'Old one.', 'an empty example column keeps the example');
+  assert.equal(u.card.box, 3, 'progress kept');
+  // A phrase card with the same text as a word card is a new card
+  assert.equal(L.parseBulk('a lot of | many things', [word], [], TODAY, 'phrase').cards.length, 1);
+});
+
+test('findDuplicate and mergeCards: same word with a different type is not a duplicate', () => {
+  const word = L.makeCard({ word: 'a lot of', meaning: 'many' }, TODAY);
+  const para = L.makeCard({ type: 'paraphrase', word: 'A lot of', meaning: 'numerous' }, TODAY);
+  assert.equal(L.findDuplicate([word], 'a lot of', null, 'paraphrase'), null);
+  assert.equal(L.findDuplicate([word, para], 'a lot of', null, 'paraphrase'), para);
+  assert.equal(L.findDuplicate([word], 'a lot of'), word, 'without a type, any type counts');
+  assert.equal(L.mergeCards([word], [para]).added, 1);
+});
+
+test('quiz: paraphrase cards accept any listed paraphrase', () => {
+  const c = L.makeCard({ type: 'paraphrase', word: 'a lot of', meaning: 'a large number of / numerous', formality: 'formal' }, TODAY);
+  const q = L.buildQuizQuestion(c);
+  assert.equal(q.type, 'paraphrase');
+  assert.equal(q.phrase, 'a lot of');
+  assert.deepEqual(q.answers, ['a large number of', 'numerous']);
+  assert.equal(q.formality, 'formal');
+  assert.equal(L.checkQuizAnswer(q, 'Numerous'), true);
+  assert.equal(L.checkQuizAnswer(q, 'A LARGE NUMBER OF'), true);
+  assert.equal(L.checkQuizAnswer(q, 'many'), false);
+  assert.equal(L.checkQuizAnswer(q, ''), false);
+});
+
+test('quiz: phrase cards are gap-filled from the example, other forms too', () => {
+  const c = L.makeCard({ type: 'phrase', word: 'play a vital role in', meaning: 'be very important for', example: 'Teachers plays a vital role in society.' }, TODAY);
+  const q = L.buildQuizQuestion(c);
+  assert.equal(q.type, 'sentence');
+  assert.equal(q.cardType, 'phrase');
+  assert.equal(q.answer, 'plays a vital role in');
+  assert.equal(q.before, 'Teachers ');
+  assert.equal(q.after, ' society.');
+  assert.equal(q.inflected, true);
+  const noSentence = L.buildQuizQuestion(L.makeCard({ type: 'phrase', word: 'in my view', meaning: 'I think' }, TODAY));
+  assert.equal(noSentence.type, 'meaning');
+  assert.equal(noSentence.answer, 'in my view');
+});
+
+test('buildQuiz filters by card type, and the copied result says so', () => {
+  const cards = [
+    L.makeCard({ word: 'rapidly', meaning: 'fast', tags: ['week 3'] }, TODAY),
+    L.makeCard({ type: 'paraphrase', word: 'a lot of', meaning: 'numerous / plenty of', tags: ['week 3'] }, TODAY),
+    L.makeCard({ type: 'phrase', word: 'in my view', meaning: 'I think', tags: ['week 3'] }, TODAY)
+  ];
+  const qs = L.buildQuiz(cards, { tag: 'week 3', type: 'paraphrase' }, 10);
+  assert.deepEqual(qs.map(q => q.type), ['paraphrase']);
+  assert.equal(L.buildQuiz(cards, 'week 3', 10).length, 3, 'a plain tag still works');
+  const text = L.formatQuizResult({
+    date: '2026-12-25', tag: 'week 3', type: 'paraphrase', questions: [qs[0], qs[0]],
+    answers: [{ typed: 'Plenty of', correct: true }, { typed: 'many', correct: false }]
+  });
+  assert.equal(text, 'Quiz 25 Dec 2026 | week 3 · Paraphrase | Score 1/2\n' +
+    'a lot of - correct: Plenty of\n' +
+    'a lot of (numerous / plenty of) - wrote: many');
+  assert.equal(L.filterLabel('', 'phrase'), 'Phrase cards');
+  assert.equal(L.filterLabel('', ''), 'All cards');
+});
+
+/* ---------- Daily limit on new cards ---------- */
+
+function newCards(n, created) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(L.makeCard({ word: 'w' + i, meaning: 'm' }, created || TODAY));
+  return out;
+}
+
+test('reviewQueue: only N new cards a day, reviewed cards are never held back', () => {
+  const fresh = newCards(15);
+  const seen = Object.assign(L.makeCard({ word: 'old', meaning: 'm' }, '2026-12-01'),
+    { box: 3, nextReview: TODAY, lastReviewed: '2026-12-18', firstReviewed: '2026-12-01', timesCorrect: 2 });
+  const q = L.reviewQueue(fresh.concat([seen]), TODAY, null, 10);
+  assert.equal(q.cards.length, 11);
+  assert.equal(q.fresh, 10);
+  assert.equal(q.waiting, 5);
+  assert.ok(q.cards.includes(seen));
+  // No limit
+  const all = L.reviewQueue(fresh.concat([seen]), TODAY, null, null);
+  assert.equal(all.cards.length, 16);
+  assert.equal(all.waiting, 0);
+});
+
+test('reviewQueue: new cards already started today count, oldest new cards come first', () => {
+  const older = newCards(3, '2026-12-01');
+  const newer = newCards(3, '2026-12-20');
+  const cards = newer.concat(older);
+  let q = L.reviewQueue(cards, TODAY, null, 4);
+  assert.deepEqual(q.cards.map(c => c.id), older.map(c => c.id).concat([newer[0].id]));
+  // Grade 3 of them: 1 new card left for today
+  cards[3] = L.applyGrade(cards[3], true, TODAY);
+  cards[4] = L.applyGrade(cards[4], false, TODAY);
+  cards[5] = L.applyGrade(cards[5], true, TODAY);
+  q = L.reviewQueue(cards, TODAY, null, 4);
+  assert.equal(q.newToday, 3);
+  assert.equal(q.fresh, 1);
+  assert.equal(q.waiting, 2);
+  // Tomorrow the limit starts again
+  const tomorrow = L.addDays(TODAY, 1);
+  q = L.reviewQueue(cards, tomorrow, null, 4);
+  assert.equal(q.newToday, 0);
+  assert.equal(q.fresh, 3);
+});
+
+test('reviewQueue: the limit counts every type and tag, the filter picks what to show', () => {
+  const words = newCards(3);
+  const paras = [1, 2, 3].map(i => L.makeCard({ type: 'paraphrase', word: 'p' + i, meaning: 'a / b' }, TODAY));
+  const cards = words.concat(paras);
+  assert.equal(L.reviewQueue(cards, TODAY, { type: 'paraphrase' }, 10).cards.length, 3);
+  assert.equal(L.reviewQueue(cards, TODAY, { type: 'paraphrase' }, 2).cards.length, 2);
+  cards[0] = L.applyGrade(cards[0], true, TODAY);   // one word card started today
+  const q = L.reviewQueue(cards, TODAY, { type: 'paraphrase' }, 2);
+  assert.equal(q.fresh, 1);
+  assert.equal(q.waiting, 2);
+});
+
+test('applyGrade records the first review day once', () => {
+  const c = L.makeCard({ word: 'x', meaning: 'y' }, TODAY);
+  assert.equal(L.isNew(c), true);
+  const g = L.applyGrade(c, true, TODAY);
+  assert.equal(g.firstReviewed, TODAY);
+  assert.equal(L.isNew(g), false);
+  assert.equal(L.applyGrade(g, true, '2026-12-30').firstReviewed, TODAY);
+  // Cards reviewed before this feature existed are not new
+  assert.equal(L.isNew(Object.assign({}, c, { lastReviewed: '2026-12-01' })), false);
+});
+
+test('settings: new cards per day is 10 unless saved; card-type filters', () => {
+  assert.equal(L.normalizeState({ cards: [] }).settings.newPerDay, 10);
+  assert.equal(L.normalizeState({ cards: [], settings: { newPerDay: null } }).settings.newPerDay, null);
+  assert.equal(L.normalizeState({ cards: [], settings: { newPerDay: 20 } }).settings.newPerDay, 20);
+  assert.equal(L.normalizeState({ cards: [], settings: { newPerDay: -3 } }).settings.newPerDay, 10);
+  assert.equal(L.normalizeState({ cards: [], settings: { newPerDay: '5' } }).settings.newPerDay, 10);
+  const s = L.normalizeState({ cards: [], settings: { reviewType: 'phrase', quizType: 'bad' } }).settings;
+  assert.equal(s.reviewType, 'phrase');
+  assert.equal(s.quizType, '');
+});
+
+test('computeStats: due count respects the limit; cards per type', () => {
+  const cards = newCards(12).concat([L.makeCard({ type: 'phrase', word: 'in my view', meaning: 'I think' }, TODAY)]);
+  const st = L.computeStats(cards, [], TODAY, 10);
+  assert.equal(st.due, 10);
+  assert.equal(st.newWaiting, 3);
+  assert.deepEqual(st.types, { word: 12, paraphrase: 0, phrase: 1 });
+  assert.equal(L.computeStats(cards, [], TODAY).due, 13, 'no limit given: all due');
+});
+
+test('bulk import skips heading and note lines in a word list', () => {
+  const text = [
+    'PARAPHRASE CARDS (format: phrase | synonyms | example | tag)',
+    'phrase | synonyms | example | tag',
+    '# my list for week 3',
+    '// another note',
+    'PARAPHRASE CARDS',
+    'Week 3:',
+    'a lot of | a large number of / numerous | Numerous studies show this. | week 3',
+    'forgot the bar here'
+  ].join('\n');
+  const r = L.parseBulk(text, [], [], TODAY, 'paraphrase');
+  assert.equal(r.cards.length, 1);
+  assert.equal(r.cards[0].word, 'a lot of');
+  assert.deepEqual(r.headings.map(h => h.line), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(r.errors.map(e => e.line), [8], 'a real mistake is still reported');
+  // Phrase and word lists too
+  const p = L.parseBulk('PHRASE CARDS (format: phrase | meaning | use in | example | tag)\nphrase | meaning | use in | example | tag\nin my view | I think', [], [], TODAY, 'phrase');
+  assert.equal(p.cards.length, 1);
+  assert.equal(p.headings.length, 2);
+  const w = L.parseBulk('word | meaning | tag\nrapidly | very quickly', [], [], TODAY);
+  assert.deepEqual(w.cards.map(c => c.word), ['rapidly']);
+});

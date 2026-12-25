@@ -148,9 +148,14 @@ async function run() {
 
     console.log('\nFirst run');
     check('20 seed cards saved on first run', await page.eval(`return t.data().cards.length`) === 20);
-    check('home shows 20 cards due', await page.eval(`return t.text('.hero-num')`) === '20');
     check('all seed cards tagged "week 1", no sentence', await page.eval(`return t.data().cards.every(c => c.tags[0] === 'week 1' && c.example === '')`));
+    check('new cards per day: 10 by default', await page.eval(`return t.$('#newPerDay').value === '10' && t.data().settings.newPerDay === 10`));
+    check('home shows 10 due (the daily limit), 10 more new waiting', await page.eval(`return t.text('.hero-num') === '10' && t.text('#newLine').includes('10 new cards included') && t.text('#newLine').includes('10 more new wait')`),
+      await page.eval(`return [t.text('.hero-num'), t.text('#newLine')]`));
     await page.shot('1-home');
+    // The rest of the test reviews every card in one go: no limit
+    await page.eval(`t.$('#newPerDay').value = 'none'; t.$('#newPerDay').dispatchEvent(new Event('change', { bubbles: true }))`);
+    check('"No limit" saved, home shows all 20 cards due', await page.eval(`return t.data().settings.newPerDay === null && t.text('.hero-num') === '20'`));
 
     console.log('\nNo horizontal scrolling at phone width (390px)');
     for (const v of ['review', 'cards', 'quiz', 'stats']) {
@@ -374,6 +379,7 @@ async function run() {
     check('both still due after skipping in Reverse', await page.eval(`return t.text('.hero-num') === '2'`));
 
     console.log('\nQuiz');
+    const boxesBeforeQuiz = JSON.stringify(await page.eval(`return t.data().cards.map(c => [c.word, c.box, c.nextReview])`));
     await page.eval(`t.click('.tab[data-view="quiz"]')`);
     check('quiz defaults to tag "week 1"', await page.eval(`return t.$('#quizTag').value`) === 'week 1');
     await page.eval(`t.click('[data-action="quiz-count"][data-count="5"]'); t.click('[data-action="start-quiz"]')`);
@@ -400,7 +406,7 @@ async function run() {
     check('meaning used as clue for cards without a sentence', sawMeaning);
     check('score shown at the end: 4/5', await page.eval(`return t.text('.score-big')`) === '4/5', await page.eval(`return t.text('.score-big')`));
     check('quiz score saved', await page.eval(`const h = t.data().quizHistory; return h.length === 1 && h[0].score === 4 && h[0].total === 5 && h[0].tag === 'week 1'`));
-    check('quiz does not change review boxes', await page.eval(`return FlashLogic.computeStats(t.data().cards, [], t.today()).boxes[2]`) >= 18);
+    check('quiz does not change review boxes or dates', JSON.stringify(await page.eval(`return t.data().cards.map(c => [c.word, c.box, c.nextReview])`)) === boxesBeforeQuiz);
     await page.shot('10-score');
     // Gap-fill with a sentence: make a quiz from a tag with one card that has one
     await page.eval(`t.click('[data-action="new-quiz"]'); t.$('#quizTag').value = 'reading'; t.$('#quizTag').dispatchEvent(new Event('change', { bubbles: true })); t.click('[data-action="start-quiz"]')`);
@@ -593,6 +599,222 @@ async function run() {
     check('replace swaps in the file\'s cards', await page.waitFor(`t.data().cards.length === 3`));
     await page.reload();
     check('restored cards survive a reload', await page.eval(`return t.data().cards.length`) === 3);
+
+    console.log('\nParaphrase card: add with the form');
+    const setSelect = (sel, value) => page.eval(`t.$('${sel}').value = ${JSON.stringify(value)}; t.$('${sel}').dispatchEvent(new Event('change', { bubbles: true }))`);
+    await page.eval(`t.click('.tab[data-view="cards"]'); t.click('[data-action="add-card"]')`);
+    await page.waitFor(`t.$('#cardDialog').open`);
+    check('new card is a Word card by default', await page.eval(`return t.$('#f-type [data-type="word"]').getAttribute('aria-pressed') === 'true' && !t.$('#fld-partner').hidden && t.$('#fld-formality').hidden`));
+    await page.eval(`t.click('#f-type [data-type="paraphrase"]')`);
+    check('Paraphrase type: phrase + paraphrases + formality, no partner/Khmer', await page.eval(`return t.text('#f-wordLabel') === 'Phrase' && t.text('#f-meaningLabel') === 'Paraphrases (2–4)' &&
+      !t.$('#fld-formality').hidden && t.$('#fld-partner').hidden && t.$('#fld-khmer').hidden && t.$('#fld-usein').hidden`));
+    await page.eval(`t.type('#f-word', 'a lot of'); t.type('#f-meaning', 'a large number of /a great deal of/ numerous');
+      t.click('#f-formality [data-formality="formal"]'); t.type('#f-example', 'Numerous studies show this.'); t.type('#f-tags', 'week 5')`);
+    await page.shot('21-paraphrase-form');
+    await page.eval(`t.submit('#cardForm')`);
+    check('paraphrase form closes after save', await page.waitFor(`!t.$('#cardDialog').open`));
+    const para = await page.eval(`return t.card('a lot of')`);
+    check('paraphrase card saved', para && para.type === 'paraphrase' && para.meaning === 'a large number of / a great deal of / numerous' && para.formality === 'formal' && para.partner === '' && para.box === 1, para);
+
+    console.log('\nPhrase card: form fields');
+    await page.eval(`t.click('[data-action="add-card"]')`);
+    await page.waitFor(`t.$('#cardDialog').open`);
+    await page.eval(`t.click('#f-type [data-type="phrase"]')`);
+    check('Phrase type: meaning + "Use it in", no formality', await page.eval(`return t.text('#f-wordLabel') === 'Phrase' && !t.$('#fld-usein').hidden && t.$('#fld-formality').hidden && t.$('#fld-partner').hidden && !t.$('#fld-khmer').hidden`));
+    await page.eval(`t.type('#f-word', 'it is widely believed that'); t.type('#f-meaning', 'many people think');
+      t.click('#f-useIn [data-use="Speaking"]'); t.click('#f-useIn [data-use="Writing Task 2"]'); t.type('#f-example', 'It is widely believed that exams are stressful.')`);
+    await page.shot('22-phrase-form');
+    await page.eval(`t.submit('#cardForm')`);
+    await page.waitFor(`!t.$('#cardDialog').open`);
+    const ph1 = await page.eval(`return t.card('it is widely believed that')`);
+    check('phrase card saved with "use in" in order', ph1 && ph1.type === 'phrase' && ph1.useIn.join('|') === 'Writing Task 2|Speaking', ph1);
+
+    console.log('\nBulk import paraphrase and phrase cards');
+    await page.eval(`t.click('[data-action="bulk"]')`);
+    await page.waitFor(`t.$('#bulkDialog').open`);
+    await page.eval(`t.click('#bulkType [data-type="phrase"]')`);
+    check('format help changes for phrase cards', await page.eval(`return t.text('#bulkFormat').startsWith('phrase | meaning | use in | example | tag')`));
+    await page.eval(`t.type('#bulkText', 'play a vital role in | be very important for | Writing Task 2 / Speaking | Teachers play a vital role in society. | week 5\\nthere was a sharp rise in | something went up fast | Task 1 | | week 5\\nin my view | I think | Reading | x | y')`);
+    check('phrase preview: 2 new, 1 line not understood', await page.eval(`return t.text('#bulkPreview').startsWith('2 new phrase cards') && t.text('#bulkPreview').includes('Line 3')`), await page.eval(`return t.text('#bulkPreview')`));
+    await page.shot('23-bulk-phrase');
+    await page.eval(`t.submit('#bulkForm')`);
+    const vital = await page.eval(`return t.card('play a vital role in')`);
+    check('phrase cards imported with "use in" and example', vital && vital.type === 'phrase' && vital.useIn.join('|') === 'Writing Task 2|Speaking' && vital.example === 'Teachers play a vital role in society.' && vital.tags.join() === 'week 5', vital);
+    await page.eval(`t.click('[data-action="bulk"]')`);
+    await page.waitFor(`t.$('#bulkDialog').open`);
+    await page.eval(`t.click('#bulkType [data-type="paraphrase"]')`);
+    await page.eval(`t.type('#bulkText', 'PARAPHRASE CARDS (format: phrase | synonyms | example | tag)\\nget better | improve / make progress | neutral | Her English improved a lot. | week 5\\na lot of | a large number of / a great deal of / numerous / plenty of | | week 5')`);
+    check('paraphrase preview: 1 new, 1 update', await page.eval(`return t.text('#bulkPreview').startsWith('1 new paraphrase card · 1 to update') && t.text('#bulkPreview').includes('paraphrases →')`), await page.eval(`return t.text('#bulkPreview')`));
+    check('heading line in the list is skipped, not imported', await page.eval(`return t.text('#bulkHeadings') === 'Skipped 1 heading line (not cards): line 1' && !t.text('#bulkPreview').includes('not understood')`),
+      await page.eval(`return t.text('#bulkPreview')`));
+    await page.eval(`t.submit('#bulkForm')`);
+    check('no junk card from the heading', await page.eval(`return !t.data().cards.some(c => c.word.startsWith('PARAPHRASE'))`));
+    const gb = await page.eval(`return t.card('get better')`);
+    check('paraphrase card imported with formality', gb && gb.type === 'paraphrase' && gb.formality === 'neutral' && gb.meaning === 'improve / make progress', gb);
+    check('existing paraphrase updated, not doubled', await page.eval(`return t.data().cards.filter(c => c.word === 'a lot of').length === 1 && t.card('a lot of').meaning.endsWith('plenty of') && t.card('a lot of').example === 'Numerous studies show this.'`));
+
+    console.log('\nCard type filter on the Cards tab');
+    await setSelect('#cardType', 'paraphrase');
+    check('only paraphrase cards listed', await page.eval(`const w = [...document.querySelectorAll('.card-item-word')].map(e => e.textContent); return w.length === 2 && w.includes('a lot of') && w.includes('get better')`),
+      await page.eval(`return [...document.querySelectorAll('.card-item-word')].map(e => e.textContent)`));
+    check('type options show counts', await page.eval(`const o = [...t.$('#cardType').options].map(o => o.textContent); return o.includes('All types (8)') && o.includes('Word (3)') && o.includes('Paraphrase (2)') && o.includes('Phrase (3)')`),
+      await page.eval(`return [...t.$('#cardType').options].map(o => o.textContent)`));
+    check('paraphrase badge and formality shown in the list', await page.eval(`return t.text('.card-item .badge.type-paraphrase') === 'Paraphrase' && !!t.$('.card-item .badge.formality')`));
+    await page.eval(`t.click('[data-action="add-card"]')`);
+    await page.waitFor(`t.$('#cardDialog').open`);
+    check('"+ Add" while filtering paraphrases starts a paraphrase card', await page.eval(`return t.$('#f-type [data-type="paraphrase"]').getAttribute('aria-pressed') === 'true'`));
+    await page.eval(`t.$('#cardDialog').close()`);
+    await sleep(50);
+    await page.shot('24-cards-paraphrase');
+    await setSelect('#cardType', 'phrase');
+    check('phrase filter shows "use in" badges', await page.eval(`return document.querySelectorAll('.card-item').length === 3 && t.$('.card-item .badge.use') !== null`));
+    await setSelect('#cardType', '');
+
+    console.log('\nReview paraphrase cards (type a paraphrase, then flip)');
+    // Only the new paraphrase and phrase cards are due
+    await page.eval(`const d = t.data(); d.cards.forEach(c => { if (c.type !== 'paraphrase' && c.type !== 'phrase') c.nextReview = t.plus(3); });
+      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
+    await page.reload();
+    await page.eval(`t.click('[data-action="mode-normal"]')`);
+    check('Review tab has a card type filter', await page.eval(`const o = [...t.$('#reviewType').options].map(o => o.textContent); return o.includes('Paraphrase (2 due)') && o.includes('Phrase (3 due)') && o.includes('All types (5 due)')`),
+      await page.eval(`return [...t.$('#reviewType').options].map(o => o.textContent)`));
+    await setSelect('#reviewType', 'paraphrase');
+    check('choosing Paraphrase shows only those', await page.eval(`return t.text('.hero-num') === '2' && t.text('.hero-label').includes('(Paraphrase cards)') && t.data().settings.reviewType === 'paraphrase'`),
+      await page.eval(`return t.text('.hero-label')`));
+    await page.shot('25-review-type');
+    await page.eval(`t.click('[data-action="start-review"]')`);
+    await sleep(100);
+    const frontWord = () => page.eval(`return t.text('.card-word')`);
+    let pw = await frontWord();
+    check('front: paraphrase badge, phrase and an optional typing box', await page.eval(`return t.text('.face.front .badge.type-paraphrase') === 'Paraphrase' && !!t.$('#paraInput') && t.text('.tap-hint').startsWith('Say or type a paraphrase')`));
+    const firstSyn = await page.eval(`return FlashLogic.synonymsOf(t.card(${JSON.stringify(pw)}))[1]`);
+    await page.eval(`t.type('#paraInput', ${JSON.stringify(firstSyn.toUpperCase())}); t.submit('#paraForm')`);
+    check('Enter in the box flips the card', await page.eval(`return t.$('#flashcard').classList.contains('flipped') && t.$('#paraForm').hidden`));
+    check('typed paraphrase found on the list (any case), and highlighted', await page.eval(`return t.text('#paraResult').includes('is on the list') && t.text('.syn-list li.hit') === ${JSON.stringify(firstSyn)}`),
+      await page.eval(`return [t.text('#paraResult'), t.text('.syn-list li.hit')]`));
+    await sleep(450);
+    await page.shot('26-paraphrase-back');
+    await page.eval(`t.key('2')`);
+    check('paraphrase card graded like any card: box 2', await page.eval(`return t.card(${JSON.stringify(pw)}).box === 2 && t.card(${JSON.stringify(pw)}).firstReviewed === t.today()`));
+    pw = await frontWord();
+    await page.eval(`t.type('#paraInput', 'zzz'); t.click('[data-action="flip"]')`);
+    check('a paraphrase not on the list is shown as such; you still grade it', await page.eval(`return t.text('#paraResult').includes('is not on the list') && !!t.$('[data-action="again"]')`));
+    await page.eval(`t.click('[data-action="again"]')`);
+    check('"Again" works for paraphrase cards', await page.eval(`return t.card(${JSON.stringify(pw)}).box === 1 && t.card(${JSON.stringify(pw)}).nextReview === t.plus(1)`));
+    // The repeat: flip with Space without typing anything
+    await sleep(50);
+    await page.eval(`t.key(' ')`);
+    check('Space flips without typing; no result line', await page.eval(`return t.$('#flashcard').classList.contains('flipped') && t.text('#paraResult') === ''`));
+    await page.eval(`t.key('2')`);
+    check('paraphrase session done', await page.eval(`return t.text('.hero-label') === 'Session done'`));
+    await page.eval(`t.click('[data-action="end-review"]')`);
+
+    console.log('\nReview phrase cards');
+    await setSelect('#reviewType', 'phrase');
+    await page.eval(`t.click('[data-action="start-review"]')`);
+    await sleep(100);
+    const phw = await frontWord();
+    check('phrase front: badge, no typing box', await page.eval(`return t.text('.face.front .badge.type-phrase') === 'Phrase' && !t.$('#paraInput')`));
+    await page.eval(`t.key(' ')`);
+    const phCard = await page.eval(`return t.card(${JSON.stringify(phw)})`);
+    check('phrase back: meaning and "Use it in"', await page.eval(`return t.text('.back-meaning') === ${JSON.stringify(phCard.meaning)}`) &&
+      (phCard.useIn.length === 0 || await page.eval(`return t.text('.use-in').includes(${JSON.stringify(phCard.useIn[0])})`)));
+    await sleep(450);
+    await page.shot('27-phrase-back');
+    await page.eval(`t.click('[data-action="end-review"]')`);
+
+    console.log('\nReverse mode: paraphrase and phrase cards');
+    await page.eval(`const d = t.data(); d.cards.forEach(c => { if (c.type === 'paraphrase' || c.type === 'phrase') c.nextReview = t.today(); });
+      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
+    await page.reload();
+    await page.eval(`t.click('[data-action="mode-reverse"]')`);
+    await setSelect('#reviewType', 'paraphrase');
+    await page.eval(`t.click('[data-action="start-review"]')`);
+    await sleep(100);
+    let rclue = await page.eval(`return t.text('.reverse-clue')`);
+    check('reverse paraphrase: shows the phrase, asks for one paraphrase', await page.eval(`return t.text('#view-review .back-label') === 'Write a paraphrase for' && t.$('#reverseInput').placeholder === 'Type one paraphrase'`));
+    let rsyn = await page.eval(`return FlashLogic.synonymsOf(t.card(${JSON.stringify(rclue)})).slice(-1)[0]`);
+    await page.eval(`t.type('#reverseInput', ${JSON.stringify(' ' + rsyn.toUpperCase() + ' ')}); t.submit('#reverseForm')`);
+    check('any listed paraphrase is correct (case ignored)', await page.eval(`return t.text('.verdict').startsWith('Correct!') && t.text('.syn-list li.hit') === ${JSON.stringify(rsyn)}`));
+    check('correct paraphrase moves the card up a box', await page.eval(`return t.card(${JSON.stringify(rclue)}).box >= 2`));
+    await sleep(450);
+    await page.eval(`t.click('#nextBtn')`);
+    await sleep(100);
+    rclue = await page.eval(`return t.text('.reverse-clue')`);
+    rsyn = await page.eval(`return FlashLogic.synonymsOf(t.card(${JSON.stringify(rclue)}))[0]`);
+    const rtypo = rsyn.slice(0, -1) + (rsyn.slice(-1) === 'x' ? 'y' : 'x');
+    await page.eval(`t.type('#reverseInput', ${JSON.stringify(rtypo)}); t.submit('#reverseForm')`);
+    check('a near miss shows the spelling against the closest paraphrase', await page.eval(`return t.text('.verdict') === 'Not quite' && document.querySelectorAll('.spell .wrong').length > 0 && document.querySelectorAll('.syn-list li').length >= 2`));
+    await page.shot('28-reverse-paraphrase');
+    check('wrong paraphrase = Again: box 1', await page.eval(`return t.card(${JSON.stringify(rclue)}).box === 1`));
+    await page.eval(`t.click('[data-action="end-review"]')`);
+    await setSelect('#reviewType', 'phrase');
+    await page.eval(`t.click('[data-action="start-review"]')`);
+    await sleep(100);
+    const pclue = await page.eval(`return t.text('.reverse-clue')`);
+    const ptarget = await page.eval(`return t.data().cards.find(c => c.type === 'phrase' && FlashLogic.maskWord(c.meaning, c.word) === ${JSON.stringify(pclue)}).word`);
+    check('reverse phrase: meaning shown, type the phrase', await page.eval(`return t.$('#reverseInput').placeholder === 'Type the phrase'`));
+    await page.eval(`t.type('#reverseInput', ${JSON.stringify(ptarget)}); t.submit('#reverseForm')`);
+    check('typing the phrase right is correct', await page.eval(`return t.text('.verdict').startsWith('Correct!')`));
+    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-normal"]')`);
+    await setSelect('#reviewType', '');
+
+    console.log('\nQuiz: card type filter and paraphrase questions');
+    await page.eval(`t.click('.tab[data-view="quiz"]')`);
+    await setSelect('#quizTag', '');
+    await setSelect('#quizType', 'paraphrase');
+    check('quiz type filter saved, pool is the 2 paraphrase cards', await page.eval(`return t.data().settings.quizType === 'paraphrase' && [...t.$('#quizType').options].some(o => o.selected && o.textContent === 'Paraphrase (2)')`));
+    check('quiz info explains paraphrase questions', await page.eval(`return t.text('#view-quiz .panel').includes('2 paraphrase cards: type any one paraphrase.')`), await page.eval(`return t.text('#view-quiz .panel p.small')`));
+    await page.eval(`t.click('[data-action="start-quiz"]')`);
+    const qp1 = await page.eval(`return t.text('#view-quiz .reverse-clue')`);
+    check('paraphrase question shows the phrase', await page.eval(`return t.text('#view-quiz .back-label') === 'Write a paraphrase for' && t.$('#quizInput').placeholder === 'Type one paraphrase'`));
+    const qs1 = await page.eval(`return FlashLogic.synonymsOf(t.card(${JSON.stringify(qp1)})).slice(-1)[0]`);
+    await page.eval(`t.type('#quizInput', ${JSON.stringify(qs1.toUpperCase())}); t.submit('#quizForm')`);
+    check('any listed paraphrase is right in the quiz', await page.eval(`return t.text('.verdict') === 'Correct!' && t.text('.syn-list li.hit') === ${JSON.stringify(qs1)}`));
+    await page.shot('29-quiz-paraphrase');
+    await sleep(450);
+    await page.eval(`t.click('#quizNext')`);
+    await page.eval(`t.type('#quizInput', 'many'); t.submit('#quizForm')`);
+    check('a paraphrase not on the list is wrong; right answers listed', await page.eval(`return t.text('.verdict') === 'Not quite' && document.querySelectorAll('.syn-list li').length >= 2`));
+    await sleep(450);
+    await page.eval(`t.click('#quizNext')`);
+    check('paraphrase quiz score 1/2', await page.eval(`return t.text('.score-big') === '1/2' && t.text('#view-quiz .hero-label').includes('Paraphrase cards')`));
+    check('quiz history remembers the card type', await page.eval(`const h = t.data().quizHistory.slice(-1)[0]; return h.type === 'paraphrase' && h.score === 1`));
+    const resultText = await page.eval(`return FlashLogic.formatQuizResult({ date: t.today(), tag: '', type: 'paraphrase', questions: [], answers: [] })`);
+    check('copied result header names the card type', resultText.includes('| Paraphrase cards |'));
+    await page.eval(`t.click('[data-action="new-quiz"]')`);
+    await setSelect('#quizType', 'phrase');
+    await page.eval(`t.click('[data-action="start-quiz"]')`);
+    check('phrase quiz: gap-fill or meaning, asks for the phrase', await page.eval(`return ['Type the missing phrase', 'Type the phrase'].includes(t.$('#quizInput').placeholder)`));
+    await page.eval(`t.click('[data-action="quit-quiz"]')`);
+    await setSelect('#quizType', '');
+
+    console.log('\nDaily limit on new cards');
+    // 8 new word cards and nothing else due
+    // (cards reviewed earlier in this test count as started on another day)
+    await page.eval(`const d = t.data(); d.cards.forEach(c => { c.nextReview = t.plus(2); if (c.firstReviewed) c.firstReviewed = t.plus(-1); });
+      for (let i = 0; i < 8; i++) d.cards.push(FlashLogic.makeCard({ word: 'newword' + i, meaning: 'm' + i }, t.today()));
+      d.settings.newPerDay = 5; d.settings.reviewTag = ''; d.settings.reviewType = '';
+      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
+    await page.reload();
+    await page.eval(`t.click('.tab[data-view="review"]')`);
+    check('limit 5: 5 of the 8 new cards due today, 3 wait', await page.eval(`return t.$('#newPerDay').value === '5' && t.text('.hero-num') === '5' && t.text('#newLine').includes('3 more new wait')`),
+      await page.eval(`return [t.text('.hero-num'), t.text('#newLine')]`));
+    await page.eval(`t.click('[data-action="start-review"]')`);
+    for (let i = 0; i < 5; i++) { await page.eval(`t.key(' '); t.key('2')`); await sleep(30); }
+    check('5 new cards reviewed', await page.eval(`return t.text('.hero-label') === 'Session done' && t.data().cards.filter(c => c.firstReviewed === t.today() && c.word.startsWith('newword')).length === 5`));
+    await page.eval(`t.click('[data-action="end-review"]')`);
+    check('after that, the rest wait for tomorrow', await page.eval(`return t.text('.hero-num') === '0' && t.text('#view-review .hero').includes('limit of 5 new cards. 3 more new cards will come tomorrow')`),
+      await page.eval(`return t.text('#view-review .hero')`));
+    await page.shot('30-limit-reached');
+    await setSelect('#newPerDay', '10');
+    check('raising the limit to 10 lets the other 3 in today', await page.eval(`return t.text('.hero-num') === '3'`));
+    await page.eval(`t.click('.tab[data-view="stats"]')`);
+    check('stats: cards per type and new cards today', await page.eval(`return t.text('#typeCounts') === 'Words: 11 · Paraphrases: 2 · Phrases: 3' && t.text('#view-stats').includes('New cards started today: 5 of 10')`),
+      await page.eval(`return [t.text('#typeCounts')]`));
+    await page.eval(`t.click('.tab[data-view="review"]')`);
+    const w2 = await page.eval(`return document.documentElement.scrollWidth`);
+    check('review home with the new filters fits in 390px', w2 <= 390, w2);
 
     console.log('\nDark mode screenshot');
     await page.eval(`document.documentElement.dataset.theme = 'dark'; t.click('.tab[data-view="stats"]')`);

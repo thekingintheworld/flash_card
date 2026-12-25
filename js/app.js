@@ -160,6 +160,40 @@
     return esc(card.word) + (card.partner ? ' <span class="card-partner">(' + esc(card.partner) + ')</span>' : '');
   }
 
+  function typeOf(card) { return L.cardType(card); }
+
+  // Small label for paraphrase and phrase cards (word cards need none).
+  function typeBadge(card) {
+    var t = typeOf(card);
+    return t === 'word' ? '' : '<span class="badge type-' + t + '">' + L.TYPE_NAMES[t] + '</span>';
+  }
+
+  function formalityBadge(card) {
+    return card.formality ? '<span class="badge formality">' + esc(card.formality) + '</span>' : '';
+  }
+
+  var USE_SHORT = { 'Writing Task 1': 'Task 1', 'Writing Task 2': 'Task 2', 'Speaking': 'Speaking' };
+
+  function useInHtml(card) {
+    if (!card.useIn || !card.useIn.length) return '';
+    return '<div><div class="back-label">Use it in</div><div class="use-in">' +
+      card.useIn.map(function (u) { return '<span class="badge use">' + esc(u) + '</span>'; }).join('') + '</div></div>';
+  }
+
+  function synonymListHtml(card, highlight) {
+    return '<ul class="syn-list">' + L.synonymsOf(card).map(function (s) {
+      return '<li' + (s === highlight ? ' class="hit"' : '') + '>' + esc(s) + '</li>';
+    }).join('') + '</ul>';
+  }
+
+  // Selects for the card-type filter: "All types (n)", "Word (n)", …
+  function typeOptionsHtml(current, countFor, allLabel) {
+    return '<option value=""' + (current ? '' : ' selected') + '>' + (allLabel || 'All types') + ' (' + countFor('') + ')</option>' +
+      L.TYPES.map(function (t) {
+        return '<option value="' + t + '"' + (current === t ? ' selected' : '') + '>' + L.TYPE_NAMES[t] + ' (' + countFor(t) + ')</option>';
+      }).join('');
+  }
+
   function tagsHtml(card) {
     if (!card.tags || !card.tags.length) return '';
     return '<div class="card-tags">' + card.tags.map(function (t) {
@@ -213,14 +247,20 @@
    * }
    */
 
+  function reviewFilter() { return { tag: reviewTagChoice(), type: state.settings.reviewType || '' }; }
+
+  // Today's cards for a filter, with the daily new-card limit.
+  function queueFor(filter) { return L.reviewQueue(state.cards, today(), filter, state.settings.newPerDay); }
+
   function startReview() {
-    var due = L.shuffle(L.dueCards(state.cards, today(), reviewTagChoice()));
+    var due = L.shuffle(queueFor(reviewFilter()).cards);
     if (!due.length) return;
     session = {
       s: L.createSession(due.map(function (c) { return c.id; })),
       mode: state.settings.reverse ? 'reverse' : 'normal',
       flipped: false,
       khmer: false,
+      typed: '',             // paraphrase cards: what was typed before flipping
       prompted: {},
       checked: null,
       skipped: 0,
@@ -282,26 +322,62 @@
     session.skipped++;
     session.flipped = false;
     session.khmer = false;
+    session.typed = '';
     renderReview();
+  }
+
+  var FRONT_HINT = {
+    word: 'Say the meaning in your head, then tap to flip',
+    phrase: 'What does it mean, and where would you use it? Tap to flip',
+    paraphrase: 'Say or type a paraphrase, then flip'
+  };
+
+  // Paraphrase cards: did the typed answer match a listed paraphrase?
+  function paraResultHtml(card, typed) {
+    if (!typed.trim()) return '';
+    var hit = L.matchSynonym(typed, L.synonymsOf(card));
+    return hit
+      ? '<p class="para-result good">✓ “' + esc(typed.trim()) + '” is on the list.</p>'
+      : '<p class="para-result bad">“' + esc(typed.trim()) + '” is not on the list. Compare it with the paraphrases above.</p>';
+  }
+
+  function backHtml(card) {
+    var t = typeOf(card);
+    var head = '<div class="back-word">' + esc(L.formatWord(card)) + ' <span class="badge">Box ' + card.box + '</span>' +
+      (t === 'paraphrase' ? ' ' + formalityBadge(card) : '') + '</div>';
+    if (t === 'paraphrase') {
+      var hit = session.typed ? L.matchSynonym(session.typed, L.synonymsOf(card)) : null;
+      return head +
+        '<div><div class="back-label">Paraphrases</div>' + synonymListHtml(card, hit) + '</div>' +
+        '<div id="paraResult">' + paraResultHtml(card, session.typed) + '</div>' +
+        '<div><div class="back-label">Example</div>' + exampleHtml(card) + '</div>';
+    }
+    return head +
+      '<div><div class="back-label">Meaning</div><div class="back-meaning">' + esc(card.meaning) + '</div></div>' +
+      (t === 'phrase' ? useInHtml(card) : '') +
+      '<div><div class="back-label">My example</div>' + exampleHtml(card) + '</div>' +
+      khmerHtml(card, session.khmer);
   }
 
   function flashcardHtml(card) {
     var f = session.flipped;
+    var t = typeOf(card);
     return '<div class="flashcard' + (f ? ' flipped' : '') + '" id="flashcard" role="button" tabindex="0" aria-label="' + (f ? 'Card back. Tap to see the front' : 'Card front. Tap to flip') + '">' +
       '<div class="flashcard-inner">' +
         '<div class="face front"' + (f ? ' aria-hidden="true"' : '') + '>' +
-          '<div class="card-word">' + wordHtml(card) + '</div>' +
+          (t === 'word' ? '' : '<div>' + typeBadge(card) + '</div>') +
+          '<div class="card-word' + (t === 'word' ? '' : ' long') + '">' + wordHtml(card) + '</div>' +
           tagsHtml(card) +
-          '<p class="tap-hint">Say the meaning in your head, then tap to flip<span class="kbd-hint"> (Space)</span></p>' +
+          '<p class="tap-hint">' + FRONT_HINT[t] + '<span class="kbd-hint"> (Space)</span></p>' +
         '</div>' +
-        '<div class="face back"' + (f ? '' : ' aria-hidden="true"') + '>' +
-          '<div class="back-word">' + esc(L.formatWord(card)) + ' <span class="badge">Box ' + card.box + '</span></div>' +
-          '<div><div class="back-label">Meaning</div><div class="back-meaning">' + esc(card.meaning) + '</div></div>' +
-          '<div><div class="back-label">My example</div>' + exampleHtml(card) + '</div>' +
-          khmerHtml(card, session.khmer) +
-        '</div>' +
+        '<div class="face back"' + (f ? '' : ' aria-hidden="true"') + '>' + backHtml(card) + '</div>' +
       '</div>' +
     '</div>' +
+    (t === 'paraphrase'
+      ? '<form id="paraForm" class="para-form" autocomplete="off"' + (f ? ' hidden' : '') + '>' +
+          '<input id="paraInput" class="answer-input" type="text" aria-label="Type a paraphrase (optional)" placeholder="Type a paraphrase (optional)" value="' + esc(session.typed) + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">' +
+        '</form>'
+      : '') +
     '<div id="reviewActions">' + reviewActionsHtml() + '</div>';
   }
 
@@ -320,6 +396,22 @@
     session.flipped = !session.flipped;
     var el = $('#flashcard');
     if (!el) return;
+    // Paraphrase cards: check what was typed, and hide the box while the back is showing.
+    var paraForm = $('#paraForm');
+    if (paraForm) {
+      var item = L.sessionCurrent(session.s);
+      var card = item && getCard(item.id);
+      if (session.flipped) {
+        session.typed = $('#paraInput').value;
+        $('#paraInput').blur();
+        if (card) {
+          var hit = session.typed ? L.matchSynonym(session.typed, L.synonymsOf(card)) : null;
+          $$('.syn-list li', el).forEach(function (li) { li.classList.toggle('hit', li.textContent === hit); });
+          $('#paraResult').innerHTML = paraResultHtml(card, session.typed);
+        }
+      }
+      paraForm.hidden = session.flipped;
+    }
     el.classList.toggle('flipped', session.flipped);
     el.setAttribute('aria-label', session.flipped ? 'Card back. Tap to see the front' : 'Card front. Tap to flip');
     var front = $('.face.front', el), back = $('.face.back', el);
@@ -340,6 +432,7 @@
     save();
     session.flipped = false;
     session.khmer = false;
+    session.typed = '';
     return { card: updated, repeat: item.repeat };
   }
 
@@ -353,12 +446,19 @@
   }
 
   function reverseQuestionHtml(card) {
+    var t = typeOf(card);
+    var clue = t === 'paraphrase'
+      ? '<div><div class="back-label">Write a paraphrase for</div><div class="reverse-clue">' + esc(card.word) + '</div></div>' +
+        (card.formality ? '<p class="muted">Formality: ' + formalityBadge(card) + '</p>' : '')
+      : '<div>' + (t === 'phrase' ? '<div style="margin-bottom:6px">' + typeBadge(card) + '</div>' : '') +
+          '<div class="back-label">Meaning</div><div class="reverse-clue">' + esc(L.maskWord(card.meaning, card.word)) + '</div></div>';
+    var placeholder = t === 'paraphrase' ? 'Type one paraphrase' : t === 'phrase' ? 'Type the phrase' : 'Type the word';
     return '<div class="panel">' +
-      '<div><div class="back-label">Meaning</div><div class="reverse-clue">' + esc(L.maskWord(card.meaning, card.word)) + '</div></div>' +
+      clue +
       (card.partner ? '<p class="muted">Partner word: <b>' + esc(card.partner) + '</b> (type the main word only)</p>' : '') +
       tagsHtml(card) +
       '<form id="reverseForm" class="stack" autocomplete="off">' +
-        '<input id="reverseInput" class="answer-input" type="text" aria-label="Type the word" placeholder="Type the word" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">' +
+        '<input id="reverseInput" class="answer-input" type="text" aria-label="' + placeholder + '" placeholder="' + placeholder + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">' +
         '<div class="grade">' +
           '<button type="button" class="btn" data-action="give-up">Show answer</button>' +
           '<button type="submit" class="btn primary">Check</button>' +
@@ -371,29 +471,54 @@
     var item = L.sessionCurrent(session.s);
     if (!item) return;
     var card = getCard(item.id);
-    var correct = L.checkSpelling(typed, card.word);
+    var hit = null, correct;
+    if (typeOf(card) === 'paraphrase') {
+      hit = L.matchSynonym(typed, L.synonymsOf(card));
+      correct = hit !== null;
+    } else {
+      correct = L.checkSpelling(typed, card.word);
+    }
     gradeCurrent(correct);
-    session.checked = { cardId: card.id, typed: typed, correct: correct, at: Date.now(), repeat: item.repeat };
+    session.checked = { cardId: card.id, typed: typed, correct: correct, hit: hit, at: Date.now(), repeat: item.repeat };
     renderReview();
+  }
+
+  // Paraphrase answer that wasn't on the list: show the spelling against the closest
+  // paraphrase when it looks like a typo of it, then all the paraphrases.
+  function paraphraseMissHtml(typed, synonyms) {
+    var close = typed.trim() ? L.closestSynonym(typed, synonyms) : null;
+    var nearMiss = close && close.distance <= Math.max(2, Math.round(close.synonym.length * 0.3));
+    return (nearMiss
+      ? '<p class="muted small">Closest paraphrase:</p>' + spellingHtml(typed, close.synonym.replace(/\s*\([^()]*\)\s*/g, ' ').trim())
+      : (typed.trim() ? '<p>You typed: <b>' + esc(typed.trim()) + '</b></p>' : ''));
   }
 
   function renderReverseResult(view) {
     var c = session.checked;
     var card = getCard(c.cardId);
     if (!card) { session.checked = null; return renderReview(); }
+    var t = typeOf(card);
     var verdict = c.correct
       ? '<div class="verdict good">Correct!' + (c.repeat ? '' : ' Box ' + card.box + ', next review ' + friendlyDate(card.nextReview)) + '</div>'
-      : '<div class="verdict bad">' + (c.typed.trim() ? 'Not quite' : 'The answer is') + '</div>';
-    view.innerHTML = sessionBarHtml(null) +
-      '<div class="panel">' +
-        verdict +
-        (c.correct
+      : '<div class="verdict bad">' + (c.typed.trim() ? 'Not quite' : (t === 'paraphrase' ? 'The paraphrases are' : 'The answer is')) + '</div>';
+    var again = '<p class="muted small">Back to Box 1. You\'ll try it again at the end of this session.</p>';
+    var body;
+    if (t === 'paraphrase') {
+      body = (c.correct ? '' : paraphraseMissHtml(c.typed, L.synonymsOf(card)) + again) +
+        '<div><div class="back-label">Paraphrases for “' + esc(card.word) + '”</div>' + synonymListHtml(card, c.hit) + '</div>' +
+        (card.formality ? '<p class="muted small">Formality: ' + formalityBadge(card) + '</p>' : '') +
+        '<div><div class="back-label">Example</div>' + exampleHtml(card) + '</div>';
+    } else {
+      body = (c.correct
           ? '<div class="spell"><span class="ok">' + esc(card.word) + '</span></div>'
-          : spellingHtml(c.typed, card.word) + '<p class="muted small">Back to Box 1. You\'ll try it again at the end of this session.</p>') +
+          : spellingHtml(c.typed, card.word) + again) +
         '<div><div class="back-label">Meaning</div><div>' + esc(card.meaning) + '</div></div>' +
+        (t === 'phrase' ? useInHtml(card) : '') +
         '<div><div class="back-label">My example</div>' + exampleHtml(card) + '</div>' +
-        khmerHtml(card, session.khmer) +
-      '</div>' +
+        khmerHtml(card, session.khmer);
+    }
+    view.innerHTML = sessionBarHtml(null) +
+      '<div class="panel">' + verdict + body + '</div>' +
       '<button type="button" class="btn primary big block" id="nextBtn" data-action="next">Next<kbd class="kbd-hint">Enter</kbd></button>';
     var b = $('#nextBtn');
     if (b) b.focus({ preventScroll: true });
@@ -410,7 +535,7 @@
   function renderSessionDone(view) {
     var ft = session.s.firstTry;
     var next = L.nextDueDate(state.cards, today());
-    var dueNow = L.dueCards(state.cards, today()).length;
+    var dueNow = queueFor(null).cards.length;
     view.innerHTML = '<div class="panel hero">' +
       '<div class="hero-label">Session done</div>' +
       '<div class="hero-num">' + session.total + '</div>' +
@@ -430,42 +555,70 @@
     return found ? found.tag : '';
   }
 
+  var NEW_PER_DAY_CHOICES = [5, 10, 15, 20, 30, 50, null];
+
+  // ' in “week 2”', ' (Paraphrase cards)', ' in “week 2” (Phrase cards)' or ''
+  function filterWords(tag, type) {
+    return (tag ? ' in “' + esc(tag) + '”' : '') + (type ? ' (' + L.TYPE_NAMES[type] + ' cards)' : '');
+  }
+
   function renderReviewHome(view) {
     var t = today();
-    var st = L.computeStats(state.cards, state.reviewDays, t);
+    var st = L.computeStats(state.cards, state.reviewDays, t, state.settings.newPerDay);
     var tag = reviewTagChoice();
-    var pool = tag ? state.cards.filter(function (c) { return L.hasTag(c, tag); }) : state.cards;
-    var dueCount = L.dueCards(state.cards, t, tag).length;
+    var type = state.settings.reviewType || '';
+    var filter = { tag: tag, type: type };
+    var pool = L.filterCards(state.cards, filter);
+    var q = queueFor(filter);
+    var dueCount = q.cards.length;
     var next = L.nextDueDate(pool, t);
     var reverse = state.settings.reverse;
     var nothing = !state.cards.length;
     var tags = L.allTags(state.cards);
+    var dueIn = function (f) { return queueFor(f).cards.length; };
     var tagSelect = tags.length
-      ? '<div class="review-tag"><label for="reviewTag">Tag</label>' +
+      ? '<label for="reviewTag">Tag</label>' +
           '<select id="reviewTag">' +
-            '<option value=""' + (tag ? '' : ' selected') + '>All tags (' + st.due + ' due)</option>' +
+            '<option value=""' + (tag ? '' : ' selected') + '>All tags (' + dueIn({ type: type }) + ' due)</option>' +
             tags.map(function (x) {
-              var n = L.dueCards(state.cards, t, x.tag).length;
-              return '<option value="' + esc(x.tag) + '"' + (x.tag === tag ? ' selected' : '') + '>' + esc(x.tag) + ' (' + n + ' due)</option>';
+              return '<option value="' + esc(x.tag) + '"' + (x.tag === tag ? ' selected' : '') + '>' + esc(x.tag) + ' (' + dueIn({ tag: x.tag, type: type }) + ' due)</option>';
             }).join('') +
-          '</select></div>'
+          '</select>'
       : '';
+    var typeSelect = '<label for="reviewType">Type</label>' +
+      '<select id="reviewType">' + typeOptionsHtml(type, function (ty) { return dueIn({ tag: tag, type: ty }) + ' due'; }) + '</select>';
+    var where = filterWords(tag, type);
     var doneMsg = '';
     if (nothing) doneMsg = 'You have no cards. Add some on the Cards tab.';
-    else if (!dueCount && tag) doneMsg = 'Nothing due in “' + esc(tag) + '” today.' + (next ? ' Next review: ' + friendlyDate(next) + '.' : '') + (st.due ? ' ' + plural(st.due, 'card') + ' due in other tags.' : '');
+    else if (!dueCount && q.waiting) {
+      doneMsg = 'You\'ve reached today\'s limit of ' + plural(q.limit, 'new card') + '. ' + (q.waiting <= q.limit
+        ? plural(q.waiting, 'more new card') + ' will come tomorrow.'
+        : q.waiting + ' more new cards are waiting: ' + q.limit + ' a day from tomorrow.');
+    }
+    else if (!dueCount && (tag || type)) doneMsg = 'Nothing due' + where + ' today.' + (next ? ' Next review: ' + friendlyDate(next) + '.' : '') + (st.due ? ' ' + plural(st.due, 'card') + ' due in other tags or types.' : '');
     else if (!dueCount && next) doneMsg = 'All done for today. Next review: ' + friendlyDate(next) + '.';
+    var newLine = '';
+    if (dueCount && (q.fresh || q.waiting)) {
+      newLine = plural(q.fresh, 'new card') + ' included' + (q.waiting ? ' · ' + q.waiting + ' more new wait for later days' : '');
+    }
+    var limit = state.settings.newPerDay;
     view.innerHTML =
       '<div class="panel hero">' +
-        tagSelect +
+        '<div class="review-tag">' + tagSelect + typeSelect + '</div>' +
         '<div class="hero-num">' + dueCount + '</div>' +
-        '<div class="hero-label">' + (dueCount === 1 ? 'card due today' : 'cards due today') + (tag ? ' in “' + esc(tag) + '”' : '') + '</div>' +
+        '<div class="hero-label">' + (dueCount === 1 ? 'card due today' : 'cards due today') + where + '</div>' +
+        (newLine ? '<p class="muted small" id="newLine" style="margin-top:4px">' + newLine + '</p>' : '') +
         '<div class="segmented" role="group" aria-label="Review mode" style="margin-top:20px">' +
           '<button type="button" data-action="mode-normal" aria-pressed="' + !reverse + '">Normal</button>' +
           '<button type="button" data-action="mode-reverse" aria-pressed="' + reverse + '">Reverse</button>' +
         '</div>' +
         '<p class="muted small" style="margin-top:8px">' + (reverse
-          ? 'See the meaning, type the word. Spelling is checked.'
+          ? 'See the meaning, type the word or phrase (spelling is checked). Paraphrase cards: type any one paraphrase.'
           : 'See the word, recall the meaning, then flip.') + '</p>' +
+        '<div class="setting-row"><label for="newPerDay">New cards per day</label>' +
+          '<select id="newPerDay">' + NEW_PER_DAY_CHOICES.map(function (n) {
+            return '<option value="' + (n === null ? 'none' : n) + '"' + (n === limit ? ' selected' : '') + '>' + (n === null ? 'No limit' : n) + '</option>';
+          }).join('') + '</select></div>' +
         '<label class="switch-row"><input type="checkbox" id="askSentence"' + (state.settings.askSentence ? ' checked' : '') + '>' +
           '<span>Ask me to write an example sentence for cards that have none</span></label>' +
         '<button type="button" class="btn primary big" data-action="start-review"' + (dueCount ? '' : ' disabled') + '>Review today</button>' +
@@ -517,13 +670,20 @@
       save();
       return;
     }
-    if (e.target.id !== 'reviewTag') return;
-    state.settings.reviewTag = e.target.value;
+    if (e.target.id === 'reviewTag') state.settings.reviewTag = e.target.value;
+    else if (e.target.id === 'reviewType') state.settings.reviewType = e.target.value;
+    else if (e.target.id === 'newPerDay') state.settings.newPerDay = e.target.value === 'none' ? null : Number(e.target.value);
+    else return;
     save();
     renderReview();
   });
 
   $('#view-review').addEventListener('submit', function (e) {
+    if (e.target.id === 'paraForm') {     // Enter in the paraphrase box: flip to check
+      e.preventDefault();
+      if (!session.flipped) flip();
+      return;
+    }
     if (e.target.id !== 'reverseForm') return;
     e.preventDefault();
     var typed = $('#reverseInput').value;
@@ -539,17 +699,77 @@
 
   var cardDialog = $('#cardDialog');
   var form = $('#cardForm');
-  var formCtx = null; // { card, reminder, ack, saved }
+  var formCtx = null; // { card, reminder, ack, saved, type, formality, useIn }
 
+  var FORM_TEXT = {
+    word: { word: 'Word', meaning: 'Meaning in simple English', example: 'My example sentence', meaningPh: '' },
+    paraphrase: { word: 'Phrase', meaning: 'Paraphrases (2–4)', example: 'Example sentence', meaningPh: 'a large number of / a great deal of / numerous' },
+    phrase: { word: 'Phrase', meaning: 'Meaning', example: 'Example sentence', meaningPh: '' }
+  };
+
+  function pressOne(group, attr, value) {
+    $$('button', group).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute(attr) === value)); });
+  }
+
+  // Show the fields for the chosen card type.
+  function setFormType(type) {
+    formCtx.type = type;
+    pressOne($('#f-type'), 'data-type', type);
+    var tx = FORM_TEXT[type];
+    $('#f-wordLabel').textContent = tx.word;
+    $('#f-meaningLabel').textContent = tx.meaning;
+    $('#f-exampleLabel').textContent = tx.example;
+    $('#f-meaningHint').hidden = type !== 'paraphrase';
+    $('#f-meaning').placeholder = tx.meaningPh;
+    $('#f-word').placeholder = type === 'paraphrase' ? 'e.g. a lot of' : type === 'phrase' ? 'e.g. play a vital role in' : '';
+    $('#fld-partner').hidden = type !== 'word';
+    $('#fld-khmer').hidden = type === 'paraphrase';
+    $('#fld-formality').hidden = type !== 'paraphrase';
+    $('#fld-usein').hidden = type !== 'phrase';
+    checkDuplicate();
+  }
+
+  function setFormality(f) {
+    formCtx.formality = f;
+    pressOne($('#f-formality'), 'data-formality', f);
+  }
+
+  function renderUseIn() {
+    $$('#f-useIn .chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(formCtx.useIn.indexOf(b.dataset.use) !== -1));
+    });
+  }
+
+  $('#f-type').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-type]');
+    if (b && formCtx) { setFormType(b.dataset.type); resetAck(); }
+  });
+  $('#f-formality').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-formality]');
+    if (b && formCtx) setFormality(b.dataset.formality);
+  });
+  $('#f-useIn').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-use]');
+    if (!b || !formCtx) return;
+    var i = formCtx.useIn.indexOf(b.dataset.use);
+    if (i === -1) formCtx.useIn.push(b.dataset.use); else formCtx.useIn.splice(i, 1);
+    formCtx.useIn = L.parseUseIn(formCtx.useIn).list;   // keep the usual order
+    renderUseIn();
+  });
+
+  // opts.type: the type for a new card (default: word)
   function openCardForm(card, opts) {
     opts = opts || {};
-    formCtx = { card: card, reminder: !!opts.reminder, ack: '', saved: false };
+    formCtx = { card: card, reminder: !!opts.reminder, ack: '', saved: false, type: 'word', formality: '', useIn: card && card.useIn ? card.useIn.slice() : [] };
     form.reset();
     $('#cardDialogTitle').textContent = card ? (opts.reminder ? 'Add your sentence' : 'Edit card') : 'Add card';
     $('#sentenceReminder').hidden = !opts.reminder;
     $('#f-word').value = card ? card.word : '';
     $('#f-partner').value = card ? card.partner : '';
     $('#f-meaning').value = card ? card.meaning : '';
+    setFormType(card ? typeOf(card) : (L.TYPES.indexOf(opts.type) !== -1 ? opts.type : 'word'));
+    setFormality(card ? card.formality || '' : '');
+    renderUseIn();
     $('#f-example').value = card ? card.example : '';
     $('#f-khmer').value = card ? card.khmer : '';
     $('#f-tags').value = card ? card.tags.join(', ') : '';
@@ -595,7 +815,8 @@
   $('#f-tags').addEventListener('input', renderTagChips);
 
   function wordFields() {
-    var w = $('#f-word').value.trim();
+    var w = $('#f-word').value.trim().replace(/\s+/g, ' ');
+    if (formCtx && formCtx.type !== 'word') return { word: w, partner: '' };
     var partner = $('#f-partner').value.trim();
     // "adapt (to)" typed in the word box: split it.
     if (!partner) {
@@ -607,7 +828,7 @@
 
   function checkDuplicate() {
     var w = wordFields().word;
-    var dup = L.findDuplicate(state.cards, w, formCtx && formCtx.card ? formCtx.card.id : null);
+    var dup = L.findDuplicate(state.cards, w, formCtx && formCtx.card ? formCtx.card.id : null, formCtx ? formCtx.type : 'word');
     var el = $('#dupWarning');
     if (dup) {
       el.innerHTML = '“' + esc(dup.word) + '” is already in your cards: <i>' + esc(dup.meaning) + '</i>';
@@ -631,17 +852,23 @@
     e.preventDefault();
     var err = $('#formError');
     var wf = wordFields();
+    var type = formCtx.type;
+    var meaning = $('#f-meaning').value.trim();
+    if (type === 'paraphrase') meaning = L.parseSynonyms(meaning).join(' / ');
     var fields = {
+      type: type,
       word: wf.word,
       partner: wf.partner,
-      meaning: $('#f-meaning').value.trim(),
+      meaning: meaning,
       example: $('#f-example').value.trim(),
       khmer: $('#f-khmer').value.trim(),
+      formality: type === 'paraphrase' ? formCtx.formality : '',
+      useIn: type === 'phrase' ? formCtx.useIn.slice() : [],
       tags: L.parseTags($('#f-tags').value)
     };
     var missing = [];
-    if (!fields.word) missing.push('word');
-    if (!fields.meaning) missing.push('meaning');
+    if (!fields.word) missing.push(type === 'word' ? 'word' : 'phrase');
+    if (!fields.meaning) missing.push(type === 'paraphrase' ? 'paraphrases' : 'meaning');
     if (formCtx.reminder && !fields.example) missing.push('example sentence (or tap "Skip for now")');
     if (missing.length) {
       err.textContent = 'Please fill in the ' + missing.join(' and ') + '.';
@@ -712,7 +939,7 @@
 
   /* ---------- Cards list ---------- */
 
-  var cardFilter = { q: '', tag: '', sort: 'az' };
+  var cardFilter = { q: '', tag: '', type: '', sort: 'az' };
   // Select mode: tap cards to pick several, then delete them together.
   var selected = null;      // null = not selecting; otherwise { id: true } for picked cards
   var shownIds = [];        // ids in the list as currently filtered
@@ -783,6 +1010,9 @@
         '<button type="button" class="btn primary" data-action="add-card">+ Add</button>' +
       '</div>' +
       '<div class="filters">' +
+        '<select id="cardType" aria-label="Filter by card type">' +
+          typeOptionsHtml(cardFilter.type, function (ty) { return ty ? L.countTypes(state.cards)[ty] : state.cards.length; }) +
+        '</select>' +
         '<select id="cardTag" aria-label="Filter by tag">' +
           '<option value="">All tags</option>' +
           tags.map(function (t) {
@@ -814,6 +1044,7 @@
     var t = today();
     var q = L.normalize(cardFilter.q);
     var list = state.cards.filter(function (c) {
+      if (cardFilter.type && typeOf(c) !== cardFilter.type) return false;
       if (cardFilter.tag === '__nosentence') { if (c.example) return false; }
       else if (cardFilter.tag && !L.hasTag(c, cardFilter.tag)) return false;
       if (!q) return true;
@@ -855,10 +1086,11 @@
           (selected ? ' role="checkbox" aria-checked="' + on + '"' : '') + '>' +
         (selected ? '<span class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '') +
         '<span class="card-item-body">' +
-        '<span class="card-item-top"><span class="card-item-word">' + esc(L.formatWord(c)) + '</span></span>' +
+        '<span class="card-item-top"><span class="card-item-word">' + esc(L.formatWord(c)) + '</span>' + typeBadge(c) + formalityBadge(c) + '</span>' +
         '<span class="card-item-meaning">' + esc(c.meaning) + '</span>' +
         '<span class="card-item-badges">' +
           '<span class="badge">Box ' + c.box + '</span>' +
+          (c.useIn || []).map(function (u) { return '<span class="badge use">' + esc(USE_SHORT[u]) + '</span>'; }).join('') +
           (due ? '<span class="badge due">Due today</span>' : '<span class="badge">Next: ' + esc(friendlyDate(c.nextReview)) + '</span>') +
           (c.example ? '' : '<span class="badge warn">Needs sentence</span>') +
           c.tags.map(function (tag) { return '<span class="badge">' + esc(tag) + '</span>'; }).join('') +
@@ -872,6 +1104,7 @@
     if (e.target.id === 'cardSearch') { cardFilter.q = e.target.value; renderCardList(); }
   });
   $('#view-cards').addEventListener('change', function (e) {
+    if (e.target.id === 'cardType') { cardFilter.type = e.target.value; renderCardList(); }
     if (e.target.id === 'cardTag') { cardFilter.tag = e.target.value; renderCardList(); }
     if (e.target.id === 'cardSort') { cardFilter.sort = e.target.value; renderCardList(); }
   });
@@ -897,7 +1130,7 @@
       renderCardList();
     }
     if (a.dataset.action === 'delete-selected') deleteSelected();
-    if (a.dataset.action === 'add-card') openCardForm(null);
+    if (a.dataset.action === 'add-card') openCardForm(null, { type: cardFilter.type });
     if (a.dataset.action === 'bulk') openBulk();
     if (a.dataset.action === 'bulk-file') $('#bulkFile').click();
     if (a.dataset.action === 'export') exportBackup();
@@ -908,12 +1141,50 @@
 
   var bulkDialog = $('#bulkDialog');
   var bulkResult = null;
+  var bulkType = 'word';
+
+  var BULK_HELP = {
+    word: {
+      help: 'One card per line. The tag is optional; a partner word goes in brackets.',
+      format: 'word | meaning | tag\nadapt (to) | change to fit | week 1',
+      note: 'A word you already have gets the new meaning (and tag, if given) instead of a second card. Your progress and sentences are kept.',
+      placeholder: 'rapidly | very quickly | week 1\ncope (with) | deal with something difficult | week 2'
+    },
+    paraphrase: {
+      help: 'One card per line. Separate the paraphrases with /. Example and tag are optional. You can add a formality column (informal, neutral or formal) anywhere after the paraphrases.',
+      format: 'phrase | paraphrase 1 / paraphrase 2 | example | tag\na lot of | a large number of / a great deal of / numerous | formal | Numerous studies show this. | week 3',
+      note: 'A phrase you already have as a paraphrase card gets the new paraphrases (and example, formality and tag, if given). Your progress is kept.',
+      placeholder: 'a lot of | a large number of / a great deal of / numerous | formal | Numerous studies show this. | week 3\nget better | improve / make progress | neutral | | week 3'
+    },
+    phrase: {
+      help: 'One card per line. "Use in" is Writing Task 1, Writing Task 2 or Speaking (separate several with /). Leave a column empty with "| |".',
+      format: 'phrase | meaning | use in | example | tag\nplay a vital role in | be very important for | Writing Task 2 | Teachers play a vital role in society. | week 3',
+      note: 'A phrase you already have as a phrase card gets the new meaning (and use in, example and tag, if given). Your progress is kept.',
+      placeholder: 'play a vital role in | be very important for | Writing Task 2 / Speaking | Teachers play a vital role in society. | week 3\nthere was a sharp rise in | something went up fast | Task 1 | There was a sharp rise in sales in 2020. | week 3'
+    }
+  };
+
+  function setBulkType(type) {
+    bulkType = type;
+    pressOne($('#bulkType'), 'data-type', type);
+    var h = BULK_HELP[type];
+    $('#bulkHelp').textContent = h.help;
+    $('#bulkFormat').textContent = h.format;
+    $('#bulkNote').textContent = h.note;
+    $('#bulkText').placeholder = h.placeholder;
+    updateBulkPreview();
+  }
+
+  $('#bulkType').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-type]');
+    if (b) setBulkType(b.dataset.type);
+  });
 
   function openBulk() {
     $('#bulkText').value = '';
     $('#bulkTags').value = '';
     $('#bulkFileNote').hidden = true;
-    updateBulkPreview();
+    setBulkType(cardFilter.type || bulkType);
     bulkDialog.showModal();
     setTimeout(function () { $('#bulkText').focus(); }, 30);
   }
@@ -942,7 +1213,7 @@
 
   function updateBulkPreview() {
     var text = $('#bulkText').value;
-    bulkResult = L.parseBulk(text, state.cards, L.parseTags($('#bulkTags').value), today());
+    bulkResult = L.parseBulk(text, state.cards, L.parseTags($('#bulkTags').value), today(), bulkType);
     var r = bulkResult;
     var el = $('#bulkPreview');
     var list = function (items, fn) {
@@ -952,14 +1223,19 @@
     if (!text.trim()) {
       el.innerHTML = '';
     } else {
-      var html = '<b>' + plural(r.cards.length, 'new card') + ' · ' + r.updates.length + ' to update</b>';
+      var kind = bulkType === 'word' ? 'new card' : 'new ' + bulkType + ' card';
+      var html = '<b>' + plural(r.cards.length, kind) + ' · ' + r.updates.length + ' to update</b>';
       if (r.updates.length) {
-        html += '<p>Cards you already have will be updated. Your progress, example sentences and Khmer stay the same:</p>' +
+        html += '<p>Cards you already have will be updated. ' + (bulkType === 'word' ? 'Your progress, example sentences and Khmer stay the same' : 'Your progress stays the same') + ':</p>' +
           list(r.updates, function (u) {
             var parts = [];
-            if (u.changes.indexOf('meaning') !== -1) parts.push('meaning → “' + esc(u.card.meaning) + '”');
-            if (u.changes.indexOf('partner') !== -1) parts.push('partner → ' + esc(u.card.partner));
-            if (u.changes.indexOf('tags') !== -1) parts.push('tags ' + tagText(u.previous.tags) + ' → ' + tagText(u.card.tags));
+            var has = function (k) { return u.changes.indexOf(k) !== -1; };
+            if (has('meaning')) parts.push((bulkType === 'paraphrase' ? 'paraphrases' : 'meaning') + ' → “' + esc(u.card.meaning) + '”');
+            if (has('partner')) parts.push('partner → ' + esc(u.card.partner));
+            if (has('formality')) parts.push('formality → ' + esc(u.card.formality));
+            if (has('useIn')) parts.push('use in → ' + esc(u.card.useIn.join(', ')));
+            if (has('example')) parts.push('example → “' + esc(u.card.example) + '”');
+            if (has('tags')) parts.push('tags ' + tagText(u.previous.tags) + ' → ' + tagText(u.card.tags));
             return '<li><b>' + esc(L.formatWord(u.previous)) + '</b>: ' + parts.join('; ') + '</li>';
           });
       }
@@ -970,6 +1246,10 @@
       if (r.repeats.length) {
         html += '<p>On more than one line (the last line is used):</p>' +
           list(r.repeats, function (x) { return '<li>' + esc(x.word) + ': line ' + x.line + ' replaced by line ' + x.usedLine + '</li>'; });
+      }
+      if (r.headings.length) {
+        html += '<p class="muted small" id="bulkHeadings">Skipped ' + plural(r.headings.length, 'heading line') + ' (not cards): line ' +
+          r.headings.slice(0, 10).map(function (h) { return h.line; }).join(', ') + (r.headings.length > 10 ? ', …' : '') + '</p>';
       }
       if (r.errors.length) {
         html += '<p>' + plural(r.errors.length, 'line') + ' not understood:</p>' +
@@ -1085,7 +1365,7 @@
   /* ---------- Quiz ---------- */
 
   var quiz = null;
-  // quiz = { questions, index, answers: [{typed, correct}], checkedAt, tag, finished }
+  // quiz = { questions, index, answers: [{typed, correct}], checkedAt, tag, type, finished }
 
   function quizTagChoice() {
     var tags = L.allTags(state.cards);
@@ -1096,8 +1376,10 @@
     return w1 ? w1.tag : '';
   }
 
-  function quizPool(tag) {
-    return tag ? state.cards.filter(function (c) { return L.hasTag(c, tag); }) : state.cards;
+  function quizTypeChoice() { return state.settings.quizType || ''; }
+
+  function quizPool(tag, type) {
+    return L.filterCards(state.cards, { tag: tag, type: type === undefined ? quizTypeChoice() : type });
   }
 
   function renderQuiz() {
@@ -1114,14 +1396,24 @@
       '<button type="button" class="btn small ghost" data-action="quit-quiz">End</button>' +
       '</div><div class="panel">';
 
-    if (q.type === 'sentence') {
+    var isPhrase = q.cardType === 'phrase';
+    var placeholder = 'Type the missing word';
+    if (q.type === 'paraphrase') {
+      placeholder = 'Type one paraphrase';
+      html += '<div class="back-label">Write a paraphrase for</div>' +
+        '<p class="reverse-clue">' + esc(q.phrase) + '</p>' +
+        (q.formality ? '<p class="muted">Formality: <span class="badge formality">' + esc(q.formality) + '</span></p>' : '') +
+        '<p class="muted small">Any one of the paraphrases on the card is right.</p>';
+    } else if (q.type === 'sentence') {
+      if (isPhrase) placeholder = 'Type the missing phrase';
       var filled = ans ? '<span class="gap">' + esc(q.answer) + '</span>' : '<span class="gap blank" aria-label="blank">____</span>';
-      html += '<div class="back-label">Fill the gap</div>' +
+      html += '<div class="back-label">Fill the gap' + (isPhrase ? ' with a phrase' : '') + '</div>' +
         '<p class="gap-sentence">' + esc(q.before) + filled + esc(q.after) + '</p>' +
         '<p class="muted">Meaning: ' + esc(q.hint) + '</p>' +
-        (q.inflected && !ans ? '<p class="muted small">Write the word in the form that fits the sentence.</p>' : '');
+        (q.inflected && !ans ? '<p class="muted small">Write it in the form that fits the sentence.</p>' : '');
     } else {
-      html += '<div class="back-label">Which word means…</div>' +
+      if (isPhrase) placeholder = 'Type the phrase';
+      html += '<div class="back-label">Which ' + (isPhrase ? 'phrase' : 'word') + ' means…</div>' +
         '<p class="reverse-clue">' + esc(q.clue) + '</p>' +
         (q.partner ? '<p class="muted">Partner word: <b>' + esc(q.partner) + '</b></p>' : '') +
         '<p class="muted small">No example sentence for this card yet, so the meaning is the clue.</p>';
@@ -1129,16 +1421,26 @@
 
     if (!ans) {
       html += '<form id="quizForm" class="stack" autocomplete="off">' +
-        '<input id="quizInput" class="answer-input" type="text" aria-label="Your answer" placeholder="Type the missing word" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">' +
+        '<input id="quizInput" class="answer-input" type="text" aria-label="Your answer" placeholder="' + placeholder + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">' +
         '<div class="grade">' +
           '<button type="button" class="btn" data-action="quiz-skip">I don\'t know</button>' +
           '<button type="submit" class="btn primary">Check</button>' +
         '</div></form></div>';
     } else {
-      html += (ans.correct
-          ? '<div class="verdict good">Correct!</div>'
-          : '<div class="verdict bad">' + (ans.typed.trim() ? 'Not quite' : 'The answer is') + '</div>' + spellingHtml(ans.typed, q.answer)) +
-        '</div>' +
+      if (q.type === 'paraphrase') {
+        var hit = L.matchSynonym(ans.typed, q.answers);
+        html += (ans.correct
+            ? '<div class="verdict good">Correct!</div>'
+            : '<div class="verdict bad">' + (ans.typed.trim() ? 'Not quite' : 'The paraphrases are') + '</div>' + paraphraseMissHtml(ans.typed, q.answers)) +
+          '<div><div class="back-label">' + (ans.correct ? 'All the paraphrases' : 'Right answers') + '</div><ul class="syn-list">' +
+            q.answers.map(function (a) { return '<li' + (a === hit ? ' class="hit"' : '') + '>' + esc(a) + '</li>'; }).join('') +
+          '</ul></div>';
+      } else {
+        html += (ans.correct
+            ? '<div class="verdict good">Correct!</div>'
+            : '<div class="verdict bad">' + (ans.typed.trim() ? 'Not quite' : 'The answer is') + '</div>' + spellingHtml(ans.typed, q.answer));
+      }
+      html += '</div>' +
         '<button type="button" class="btn primary big block" id="quizNext" data-action="quiz-next">' +
           (quiz.index + 1 < n ? 'Next' : 'See my score') + '<kbd class="kbd-hint">Enter</kbd></button>';
     }
@@ -1150,18 +1452,24 @@
   function renderQuizSetup(view) {
     var tags = L.allTags(state.cards);
     var tag = quizTagChoice();
+    var type = quizTypeChoice();
     var count = state.settings.quizCount === 10 ? 10 : 5;
     var pool = quizPool(tag);
-    var withSentence = pool.filter(function (c) { return L.buildQuizQuestion(c).type === 'sentence'; }).length;
+    var kinds = { sentence: 0, meaning: 0, paraphrase: 0 };
+    pool.forEach(function (c) { kinds[L.buildQuizQuestion(c).type]++; });
+    var gapCards = kinds.sentence + kinds.meaning;
     var info;
     if (!pool.length) info = 'No cards here yet.';
     else {
       info = pool.length < count
-        ? 'Only ' + plural(pool.length, 'card') + ' in this tag, so the quiz will have ' + pool.length + ' questions. '
+        ? 'Only ' + plural(pool.length, 'card') + ' here, so the quiz will have ' + pool.length + ' questions. '
         : '';
-      info += withSentence === pool.length
-        ? 'Every card has a gap-fill sentence.'
-        : withSentence + ' of ' + pool.length + ' cards have a sentence with the word in it. The others use the meaning as the clue.';
+      if (gapCards) {
+        info += kinds.sentence === gapCards
+          ? (kinds.paraphrase ? 'Every word and phrase card has a gap-fill sentence. ' : 'Every card has a gap-fill sentence. ')
+          : kinds.sentence + ' of ' + plural(gapCards, kinds.paraphrase ? 'word and phrase card' : 'card') + ' have a sentence with the word in it. The others use the meaning as the clue. ';
+      }
+      if (kinds.paraphrase) info += plural(kinds.paraphrase, 'paraphrase card') + ': type any one paraphrase.';
     }
     var hist = state.quizHistory.slice(-5).reverse();
     view.innerHTML =
@@ -1170,11 +1478,13 @@
         '<p class="muted">Gap-fill test from your own example sentences, for your Saturday test. Quizzes don\'t change your review boxes.</p>' +
         '<div class="field"><label for="quizTag">Tag</label>' +
           '<select id="quizTag">' +
-            '<option value=""' + (tag === '' ? ' selected' : '') + '>All cards (' + state.cards.length + ')</option>' +
+            '<option value=""' + (tag === '' ? ' selected' : '') + '>All cards (' + quizPool('').length + ')</option>' +
             tags.map(function (t) {
-              return '<option value="' + esc(t.tag) + '"' + (t.tag === tag ? ' selected' : '') + '>' + esc(t.tag) + ' (' + t.count + ')</option>';
+              return '<option value="' + esc(t.tag) + '"' + (t.tag === tag ? ' selected' : '') + '>' + esc(t.tag) + ' (' + quizPool(t.tag).length + ')</option>';
             }).join('') +
           '</select></div>' +
+        '<div class="field"><label for="quizType">Card type</label>' +
+          '<select id="quizType">' + typeOptionsHtml(type, function (ty) { return quizPool(tag, ty).length; }) + '</select></div>' +
         '<div class="field"><span id="quizCountLabel" style="font-weight:650;font-size:.95rem">Number of questions</span>' +
           '<div class="segmented" role="group" aria-labelledby="quizCountLabel">' +
             '<button type="button" data-action="quiz-count" data-count="5" aria-pressed="' + (count === 5) + '">5</button>' +
@@ -1184,22 +1494,23 @@
         '<button type="button" class="btn primary big block" data-action="start-quiz"' + (pool.length ? '' : ' disabled') + '>Start quiz</button>' +
       '</div>' +
       (hist.length ? '<div class="panel"><h3>Recent scores</h3><ul class="result-list">' + hist.map(function (h) {
-        return '<li><span><b>' + h.score + '/' + h.total + '</b> · ' + esc(h.tag || 'All cards') + '</span><span class="muted small">' + esc(friendlyDate(h.date)) + '</span></li>';
+        return '<li><span><b>' + h.score + '/' + h.total + '</b> · ' + esc(L.filterLabel(h.tag, h.type)) + '</span><span class="muted small">' + esc(friendlyDate(h.date)) + '</span></li>';
       }).join('') + '</ul></div>' : '');
   }
 
-  function startQuiz(questions, tag) {
+  function startQuiz(questions, tag, type) {
     var t = tag === undefined ? quizTagChoice() : tag;
+    var ty = type === undefined ? quizTypeChoice() : type;
     var count = state.settings.quizCount === 10 ? 10 : 5;
-    var qs = questions || L.buildQuiz(state.cards, t, count);
+    var qs = questions || L.buildQuiz(state.cards, { tag: t, type: ty }, count);
     if (!qs.length) return;
-    quiz = { questions: qs, index: 0, answers: [], checkedAt: 0, tag: t, finished: false };
+    quiz = { questions: qs, index: 0, answers: [], checkedAt: 0, tag: t, type: ty, finished: false };
     renderQuiz();
   }
 
   function answerQuiz(typed) {
     var q = quiz.questions[quiz.index];
-    quiz.answers[quiz.index] = { typed: typed, correct: L.checkSpelling(typed, q.answer) };
+    quiz.answers[quiz.index] = { typed: typed, correct: L.checkQuizAnswer(q, typed) };
     quiz.checkedAt = Date.now();
     renderQuiz();
   }
@@ -1213,7 +1524,9 @@
       quiz.finished = true;
       quiz.date = today();
       var score = quiz.answers.filter(function (a) { return a.correct; }).length;
-      state.quizHistory.push({ date: today(), tag: quiz.tag, score: score, total: quiz.questions.length });
+      var entry = { date: today(), tag: quiz.tag, score: score, total: quiz.questions.length };
+      if (quiz.type) entry.type = quiz.type;
+      state.quizHistory.push(entry);
       state.quizHistory = state.quizHistory.slice(-20);
       save();
     }
@@ -1227,7 +1540,7 @@
     var msg = pct === 100 ? 'Perfect score!' : pct >= 80 ? 'Great work.' : pct >= 50 ? 'Good effort. Review the ones you missed.' : 'Keep practising. Review the ones you missed.';
     view.innerHTML =
       '<div class="panel">' +
-        '<div class="hero-label" style="text-align:center">Your score' + (quiz.tag ? ' · ' + esc(quiz.tag) : '') + '</div>' +
+        '<div class="hero-label" style="text-align:center">Your score' + (quiz.tag || quiz.type ? ' · ' + esc(L.filterLabel(quiz.tag, quiz.type)) : '') + '</div>' +
         '<div class="score-big">' + score + '/' + n + '</div>' +
         '<p style="text-align:center" class="muted">' + pct + '% · ' + msg + '</p>' +
         '<button type="button" class="btn block" id="copyResultBtn" data-action="copy-result">Copy result</button>' +
@@ -1236,7 +1549,9 @@
       '<div class="panel"><h3>Answers</h3><ul class="result-list">' +
         quiz.questions.map(function (q, i) {
           var a = quiz.answers[i];
-          var clue = q.type === 'sentence'
+          var clue = q.type === 'paraphrase'
+            ? esc(q.phrase) + ' → <b>' + esc(q.answer) + '</b>'
+            : q.type === 'sentence'
             ? esc(q.before) + '<b>' + esc(q.answer) + '</b>' + esc(q.after)
             : esc(q.meaning || q.clue) + ' → <b>' + esc(q.answer) + '</b>';
           return '<li><span class="mark ' + (a.correct ? 'good' : 'bad') + '">' + (a.correct ? '✓ Right' : '✗ Wrong') + '</span>' +
@@ -1273,7 +1588,7 @@
   }
 
   function copyQuizResult() {
-    var text = L.formatQuizResult({ date: quiz.date || today(), tag: quiz.tag, questions: quiz.questions, answers: quiz.answers });
+    var text = L.formatQuizResult({ date: quiz.date || today(), tag: quiz.tag, type: quiz.type, questions: quiz.questions, answers: quiz.answers });
     var box = $('#quizResultText');
     copyText(text).then(function (ok) {
       if (ok) {
@@ -1314,15 +1629,16 @@
       nextQuiz();
     } else if (action === 'retry-quiz') {
       var again = L.shuffle(quiz.questions.map(function (q) { return getCard(q.cardId); }).filter(Boolean)).map(L.buildQuizQuestion);
-      startQuiz(again, quiz.tag);
+      startQuiz(again, quiz.tag, quiz.type);
     } else if (action === 'new-quiz') {
       quiz = null; renderQuiz();
     }
   });
 
   $('#view-quiz').addEventListener('change', function (e) {
-    if (e.target.id === 'quizTag') {
-      state.settings.quizTag = e.target.value;
+    if (e.target.id === 'quizTag' || e.target.id === 'quizType') {
+      if (e.target.id === 'quizTag') state.settings.quizTag = e.target.value;
+      else state.settings.quizType = e.target.value;
       save();
       renderQuiz();
     }
@@ -1344,7 +1660,7 @@
 
   function renderStats() {
     var t = today();
-    var st = L.computeStats(state.cards, state.reviewDays, t);
+    var st = L.computeStats(state.cards, state.reviewDays, t, state.settings.newPerDay);
     var max = Math.max.apply(null, [1, st.boxes[1], st.boxes[2], st.boxes[3], st.boxes[4], st.boxes[5]]);
     var every = { 1: 'every day', 2: 'every 2 days', 3: 'every 4 days', 4: 'every 7 days', 5: 'every 14 days' };
     var hist = state.quizHistory.slice(-10).reverse();
@@ -1373,10 +1689,13 @@
         '<p>Right answers: <b>' + st.correct + '</b> · Wrong answers: <b>' + st.wrong + '</b></p>' +
         '<p class="muted small">Accuracy counts the first answer for each card in a review session (repeats after “Again” are practice).</p>' +
         '<p>Reviewed today: <b>' + (st.reviewedToday ? 'yes' : 'not yet') + '</b></p>' +
+        '<p id="typeCounts">Words: <b>' + st.types.word + '</b> · Paraphrases: <b>' + st.types.paraphrase + '</b> · Phrases: <b>' + st.types.phrase + '</b></p>' +
+        '<p>New cards started today: <b>' + st.newToday + '</b>' + (state.settings.newPerDay === null ? ' (no daily limit)' : ' of ' + state.settings.newPerDay) +
+          (st.newWaiting ? ' · ' + st.newWaiting + ' more new waiting' : '') + '</p>' +
         '<p>Cards that need your own sentence: <b>' + st.noSentence + '</b></p>' +
       '</div>' +
       (hist.length ? '<div class="panel"><h3>Recent quiz scores</h3><ul class="result-list">' + hist.map(function (h) {
-        return '<li><span><b>' + h.score + '/' + h.total + '</b> · ' + esc(h.tag || 'All cards') + '</span><span class="muted small">' + esc(friendlyDate(h.date)) + '</span></li>';
+        return '<li><span><b>' + h.score + '/' + h.total + '</b> · ' + esc(L.filterLabel(h.tag, h.type)) + '</span><span class="muted small">' + esc(friendlyDate(h.date)) + '</span></li>';
       }).join('') + '</ul></div>' : '');
   }
 

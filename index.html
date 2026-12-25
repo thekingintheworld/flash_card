@@ -72,24 +72,49 @@
         Using the word in your own sentence helps you remember it.
       </div>
       <div class="field">
-        <label for="f-word">Word <span class="req">required</span></label>
+        <span id="f-typeLabel" class="field-label">Card type</span>
+        <div class="segmented" id="f-type" role="group" aria-labelledby="f-typeLabel">
+          <button type="button" data-type="word" aria-pressed="true">Word</button>
+          <button type="button" data-type="paraphrase" aria-pressed="false">Paraphrase</button>
+          <button type="button" data-type="phrase" aria-pressed="false">Phrase</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-word"><span id="f-wordLabel">Word</span> <span class="req">required</span></label>
         <input id="f-word" name="word" autocomplete="off" autocapitalize="off" spellcheck="false" required>
         <p id="dupWarning" class="field-warn" hidden></p>
       </div>
-      <div class="field">
+      <div class="field" id="fld-partner">
         <label for="f-partner">Partner word / collocation</label>
         <input id="f-partner" name="partner" autocomplete="off" autocapitalize="off" placeholder="e.g. to → vulnerable (to)">
       </div>
       <div class="field">
-        <label for="f-meaning">Meaning in simple English <span class="req">required</span></label>
+        <label for="f-meaning"><span id="f-meaningLabel">Meaning in simple English</span> <span class="req">required</span> <span class="hint" id="f-meaningHint" hidden>separate with /</span></label>
         <textarea id="f-meaning" name="meaning" rows="2" required></textarea>
       </div>
+      <div class="field" id="fld-formality" hidden>
+        <span id="f-formalityLabel" class="field-label">Formality</span>
+        <div class="segmented" id="f-formality" role="group" aria-labelledby="f-formalityLabel">
+          <button type="button" data-formality="" aria-pressed="true">Not set</button>
+          <button type="button" data-formality="informal" aria-pressed="false">Informal</button>
+          <button type="button" data-formality="neutral" aria-pressed="false">Neutral</button>
+          <button type="button" data-formality="formal" aria-pressed="false">Formal</button>
+        </div>
+      </div>
+      <div class="field" id="fld-usein" hidden>
+        <span id="f-useInLabel" class="field-label">Use it in</span>
+        <div class="chips" id="f-useIn" role="group" aria-labelledby="f-useInLabel">
+          <button type="button" class="chip" data-use="Writing Task 1" aria-pressed="false">Writing Task 1</button>
+          <button type="button" class="chip" data-use="Writing Task 2" aria-pressed="false">Writing Task 2</button>
+          <button type="button" class="chip" data-use="Speaking" aria-pressed="false">Speaking</button>
+        </div>
+      </div>
       <div class="field">
-        <label for="f-example">My example sentence <span class="req">required</span></label>
+        <label for="f-example"><span id="f-exampleLabel">My example sentence</span> <span class="req">required</span></label>
         <textarea id="f-example" name="example" rows="3" placeholder="Write a sentence you might use in IELTS writing or speaking."></textarea>
         <p id="exampleWarning" class="field-warn" hidden></p>
       </div>
-      <div class="field">
+      <div class="field" id="fld-khmer">
         <label for="f-khmer">Khmer meaning</label>
         <input id="f-khmer" name="khmer" lang="km" autocomplete="off">
       </div>
@@ -118,10 +143,18 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
-      <p class="muted">One card per line. The tag is optional; a partner word goes in brackets.</p>
-      <pre class="format">word | meaning | tag
+      <div class="field">
+        <span id="bulkTypeLabel" class="field-label">Card type</span>
+        <div class="segmented" id="bulkType" role="group" aria-labelledby="bulkTypeLabel">
+          <button type="button" data-type="word" aria-pressed="true">Word</button>
+          <button type="button" data-type="paraphrase" aria-pressed="false">Paraphrase</button>
+          <button type="button" data-type="phrase" aria-pressed="false">Phrase</button>
+        </div>
+      </div>
+      <p class="muted" id="bulkHelp">One card per line. The tag is optional; a partner word goes in brackets.</p>
+      <pre class="format" id="bulkFormat">word | meaning | tag
 adapt (to) | change to fit | week 1</pre>
-      <p class="muted small bulk-note">A word you already have gets the new meaning (and tag, if given) instead of a second card. Your progress and sentences are kept.</p>
+      <p class="muted small bulk-note" id="bulkNote">A word you already have gets the new meaning (and tag, if given) instead of a second card. Your progress and sentences are kept.</p>
       <div class="field">
         <div class="label-row">
           <label for="bulkText">Cards</label>

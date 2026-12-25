@@ -15,6 +15,18 @@
   // Leitner boxes: box number -> days until the next review.
   var INTERVALS = { 1: 1, 2: 2, 3: 4, 4: 7, 5: 14 };
 
+  /*
+   * Card types. All use the same fields and the same boxes:
+   *   word:       word (+ partner) | meaning | example | khmer
+   *   paraphrase: word = the common phrase, meaning = its paraphrases "a / b / c", formality
+   *   phrase:     word = the IELTS chunk, meaning, useIn (where to use it), example, khmer
+   */
+  var TYPES = ['word', 'paraphrase', 'phrase'];
+  var TYPE_NAMES = { word: 'Word', paraphrase: 'Paraphrase', phrase: 'Phrase' };
+  var FORMALITY = ['informal', 'neutral', 'formal'];
+  var USE_IN = ['Writing Task 1', 'Writing Task 2', 'Speaking'];
+  var DEFAULT_NEW_PER_DAY = 10;
+
   var SEED_TAG = 'week 1';
   var SEED_LINES = [
     'vulnerable (to) | easily hurt or attacked',
@@ -92,13 +104,126 @@
     return out;
   }
 
-  function findDuplicate(cards, word, exceptId) {
+  // A card with the same word. With a type, only cards of that type count
+  // ("a lot of" can be both a paraphrase card and a phrase card).
+  function findDuplicate(cards, word, exceptId, type) {
     var key = normalize(word);
     if (!key) return null;
     for (var i = 0; i < cards.length; i++) {
-      if (cards[i].id !== exceptId && normalize(cards[i].word) === key) return cards[i];
+      if (cards[i].id !== exceptId && normalize(cards[i].word) === key &&
+          (!type || cardType(cards[i]) === type)) return cards[i];
     }
     return null;
+  }
+
+  /* ---------- Card types ---------- */
+
+  function cardType(card) {
+    return card && TYPES.indexOf(card.type) !== -1 ? card.type : 'word';
+  }
+
+  // "a large number of / a great deal of / numerous" -> list (repeats and empties dropped)
+  function parseSynonyms(text) {
+    var seen = {}, out = [];
+    String(text || '').split(/[\/\n]/).forEach(function (s) {
+      var t = s.trim().replace(/\s+/g, ' ');
+      var k = t.toLowerCase();
+      if (t && !seen[k]) { seen[k] = true; out.push(t); }
+    });
+    return out;
+  }
+
+  function synonymsOf(card) { return parseSynonyms(card.meaning); }
+
+  function parseFormality(text) {
+    var k = normalize(text);
+    return FORMALITY.indexOf(k) !== -1 ? k : '';
+  }
+
+  /*
+   * "Writing Task 2 / Speaking" -> { list: ['Writing Task 2', 'Speaking'], unknown: [] }
+   * Also understands short forms: Task 1, WT1, W2, T2, 1, 2, Speaking Part 2, S.
+   * Separators: / , ; and "and".
+   */
+  function parseUseIn(input) {
+    var parts = Array.isArray(input) ? input : String(input || '').split(/\s*(?:[\/,;&+]|\band\b)\s*/i);
+    var found = {}, unknown = [];
+    parts.forEach(function (p) {
+      var raw = String(p).trim();
+      if (!raw) return;
+      var k = raw.toLowerCase().replace(/[\s.\-]+/g, '');
+      var m = k.match(/^(?:writing|w)?(?:task|t)?([12])$/);
+      if (m) found[USE_IN[Number(m[1]) - 1]] = true;
+      else if (/^(?:speaking|speak|s)(?:part[123])?$/.test(k)) found.Speaking = true;
+      else unknown.push(raw);
+    });
+    return { list: USE_IN.filter(function (u) { return found[u]; }), unknown: unknown };
+  }
+
+  function cleanAnswer(s) {
+    return normalize(s).replace(/^[\s"'“‘]+|[\s"'”’.!?,;:]+$/g, '');
+  }
+
+  /*
+   * The paraphrase that the typed text matches (any case, outer punctuation ignored),
+   * or null. A note in brackets is optional: "numerous (+ plural noun)" accepts "numerous".
+   */
+  function matchSynonym(typed, synonyms) {
+    var t = cleanAnswer(typed);
+    if (!t) return null;
+    for (var i = 0; i < synonyms.length; i++) {
+      var s = synonyms[i];
+      if (cleanAnswer(s) === t) return s;
+      var bare = s.replace(/\s*\([^()]*\)\s*/g, ' ');
+      if (cleanAnswer(bare) === t) return s;
+    }
+    return null;
+  }
+
+  function editDistance(a, b) {
+    a = normalize(a); b = normalize(b);
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) prev.push(j);
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) {
+        cur.push(Math.min(prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1), prev[j] + 1, cur[j - 1] + 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  // The listed paraphrase closest to what was typed (for showing spelling mistakes).
+  function closestSynonym(typed, synonyms) {
+    var best = null, bestD = Infinity;
+    synonyms.forEach(function (s) {
+      var d = editDistance(typed, s.replace(/\s*\([^()]*\)\s*/g, ' '));
+      if (d < bestD) { bestD = d; best = s; }
+    });
+    return best == null ? null : { synonym: best, distance: bestD };
+  }
+
+  // filter: { tag, type } (either may be empty). A plain string is a tag.
+  function toFilter(f) {
+    if (f && typeof f === 'object') return { tag: f.tag || '', type: f.type || '' };
+    return { tag: f || '', type: '' };
+  }
+
+  function matchesFilter(card, f) {
+    f = toFilter(f);
+    return (!f.tag || hasTag(card, f.tag)) && (!f.type || cardType(card) === f.type);
+  }
+
+  function filterCards(cards, f) {
+    f = toFilter(f);
+    return cards.filter(function (c) { return matchesFilter(c, f); });
+  }
+
+  function countTypes(cards) {
+    var n = { word: 0, paraphrase: 0, phrase: 0 };
+    cards.forEach(function (c) { n[cardType(c)]++; });
+    return n;
   }
 
   function allTags(cards) {
@@ -130,20 +255,25 @@
   }
 
   function makeCard(fields, today, id) {
+    var type = cardType(fields);
     return {
       id: id || newId(),
+      type: type,
       word: String(fields.word || '').trim(),
-      partner: String(fields.partner || '').trim(),
+      partner: type === 'word' ? String(fields.partner || '').trim() : '',
       meaning: String(fields.meaning || '').trim(),
       example: String(fields.example || '').trim(),
       khmer: String(fields.khmer || '').trim(),
+      formality: parseFormality(fields.formality),
+      useIn: parseUseIn(fields.useIn || []).list,
       tags: parseTags(fields.tags || []),
       createdAt: today,
       box: 1,
-      nextReview: today,       // new cards are due straight away
+      nextReview: today,       // due straight away (the daily new-card limit may hold it back)
       timesCorrect: 0,
       timesWrong: 0,
-      lastReviewed: null
+      lastReviewed: null,
+      firstReviewed: null      // the day it was first graded; counts towards that day's new cards
     };
   }
 
@@ -156,30 +286,73 @@
     var box = parseInt(raw.box, 10);
     if (!(box >= 1 && box <= MAX_BOX)) box = 1;
     var count = function (v) { v = parseInt(v, 10); return v >= 0 ? v : 0; };
+    var type = cardType(raw);
     return {
       id: typeof raw.id === 'string' && raw.id ? raw.id : newId(),
+      type: type,
       word: word,
-      partner: String(raw.partner || '').trim(),
+      partner: type === 'word' ? String(raw.partner || '').trim() : '',
       meaning: meaning,
       example: String(raw.example || '').trim(),
       khmer: String(raw.khmer || '').trim(),
+      formality: parseFormality(raw.formality),
+      useIn: Array.isArray(raw.useIn) ? parseUseIn(raw.useIn).list : [],
       tags: parseTags(raw.tags || []),
       createdAt: isDateStr(raw.createdAt) ? raw.createdAt : today,
       box: box,
       nextReview: isDateStr(raw.nextReview) ? raw.nextReview : today,
       timesCorrect: count(raw.timesCorrect),
       timesWrong: count(raw.timesWrong),
-      lastReviewed: isDateStr(raw.lastReviewed) ? raw.lastReviewed : null
+      lastReviewed: isDateStr(raw.lastReviewed) ? raw.lastReviewed : null,
+      firstReviewed: isDateStr(raw.firstReviewed) ? raw.firstReviewed : null
     };
+  }
+
+  // Never reviewed yet. Only these count towards the daily new-card limit.
+  function isNew(card) {
+    return !card.firstReviewed && !card.lastReviewed && !card.timesCorrect && !card.timesWrong;
   }
 
   /* ---------- Leitner scheduling ---------- */
 
   function isDue(card, today) { return card.nextReview <= today; }
 
-  // Cards due today; with a tag, only the due cards that have that tag.
-  function dueCards(cards, today, tag) {
-    return cards.filter(function (c) { return isDue(c, today) && (!tag || hasTag(c, tag)); });
+  // Cards due today (by date only, no new-card limit). filter: a tag, or { tag, type }.
+  function dueCards(cards, today, filter) {
+    var f = toFilter(filter);
+    return cards.filter(function (c) { return isDue(c, today) && matchesFilter(c, f); });
+  }
+
+  /*
+   * What to review today, with the daily limit on new cards.
+   * newPerDay: a number, or null for no limit. Every card you have already
+   * reviewed is included when due; new cards (never reviewed) only up to the
+   * limit, counting new cards already started today in any tag or type.
+   * New cards are taken oldest first. Returns:
+   *   cards:   the cards to review
+   *   fresh:   how many of them are new
+   *   waiting: new cards held back for another day by the limit
+   *   newToday, limit
+   */
+  function reviewQueue(cards, today, filter, newPerDay) {
+    var f = toFilter(filter);
+    var limit = typeof newPerDay === 'number' && newPerDay >= 0 ? newPerDay : null;
+    var newToday = cards.filter(function (c) { return c.firstReviewed === today; }).length;
+    var old = [], fresh = [];
+    cards.forEach(function (c, i) {
+      if (!isDue(c, today) || !matchesFilter(c, f)) return;
+      if (isNew(c)) fresh.push({ c: c, i: i }); else old.push(c);
+    });
+    fresh.sort(function (a, b) { return a.c.createdAt < b.c.createdAt ? -1 : a.c.createdAt > b.c.createdAt ? 1 : a.i - b.i; });
+    var allowed = limit === null ? fresh.length : Math.max(0, limit - newToday);
+    var take = fresh.slice(0, allowed).map(function (x) { return x.c; });
+    return {
+      cards: old.concat(take),
+      fresh: take.length,
+      waiting: fresh.length - take.length,
+      newToday: newToday,
+      limit: limit
+    };
   }
 
   /*
@@ -191,6 +364,8 @@
    */
   function applyGrade(card, gotIt, today, opts) {
     var c = Object.assign({}, card, { tags: (card.tags || []).slice(), lastReviewed: today });
+    if (card.useIn) c.useIn = card.useIn.slice();
+    if (!c.firstReviewed) c.firstReviewed = today;
     if (opts && opts.repeat) return c;
     if (gotIt) {
       c.box = Math.min((card.box || 1) + 1, MAX_BOX);
@@ -238,27 +413,57 @@
   }
 
   /*
-   * One card per line:
-   *   word | meaning
-   *   word | meaning | tag          (the tag column can hold several: "week 1, reading")
-   * With more than three columns, the last is the tag and the ones between are the meaning.
-   * `tags` (the "Tags for these cards" box) are added to every line's own tags.
+   * Lines in a word list that are headings or notes, not cards. They are skipped:
+   *   # a note            // a note
+   *   PARAPHRASE CARDS (format: phrase | synonyms | example | tag)
+   *   PARAPHRASE CARDS        Week 3:              (no "|", all capitals or ending with ":")
+   *   phrase | meaning | use in | example | tag      (a row of column names)
+   */
+  function isHeadingLine(raw, cols) {
+    if (/^(#|\/\/)/.test(raw)) return true;
+    if (/\bformat\s*:/i.test(raw)) return true;
+    // No "|": "PARAPHRASE CARDS" (all capitals) or "Week 3:" (ends with a colon)
+    if (cols.length < 2 && (/:$/.test(raw) || (/[A-Z]/.test(raw) && !/[a-z]/.test(raw)))) return true;
+    var first = normalize(cols[0]), second = normalize(cols[1] || '');
+    return (first === 'word' || first === 'phrase') && /^(meaning|synonyms?|paraphrases?)\b/.test(second);
+  }
+
+  // The columns after the fixed ones: the last is the tag, the ones before it are joined.
+  function splitTail(cols, from) {
+    var rest = cols.slice(from);
+    if (rest.length <= 2) return { text: rest[0] || '', tag: rest[1] || '' };
+    return { text: rest.slice(0, -1).join(' | '), tag: rest[rest.length - 1] };
+  }
+
+  /*
+   * One card per line. `type` says which kind of card every line is:
+   *   word:       word | meaning | tag
+   *               (with more than three columns, the last is the tag and the ones between are the meaning)
+   *   paraphrase: phrase | paraphrase 1 / paraphrase 2 / … | example | tag
+   *               plus an optional formality column anywhere after the paraphrases:
+   *               "informal", "neutral" or "formal"
+   *   phrase:     phrase | meaning | use in | example | tag
+   *               (use in: Writing Task 1 / Writing Task 2 / Speaking, or empty)
+   * Columns at the end may be left out; leave one empty ("| |") to skip it.
+   * A tag column can hold several tags: "week 1, reading".
+   * `tags` (the "Tags for every line" box) are added to every line's own tags.
    *
-   * A word you already have is updated instead of added again:
-   *   - its meaning is replaced;
-   *   - its tags are replaced if the line (or the tags box) gives any, otherwise kept;
-   *   - a partner word in brackets replaces its partner, otherwise the partner is kept;
-   *   - box, review dates, right/wrong counts, example sentence and Khmer stay as they are.
+   * A card you already have (same word, same type) is updated instead of added again:
+   *   - its meaning (or paraphrases) is replaced;
+   *   - tags, example, formality, use in and partner are replaced only when the line gives them;
+   *   - box, review dates, right/wrong counts and Khmer stay as they are.
    * The same word on several lines: the last line is used.
    * `existing` is not changed. Returns:
    *   cards:     new cards
-   *   updates:   [{ card (updated copy), previous, changes: ['meaning'|'partner'|'tags'], line }]
-   *   unchanged: [{ line, word }]           existing words that already match
+   *   updates:   [{ card (updated copy), previous, changes: ['meaning'|'partner'|'tags'|'example'|'formality'|'useIn'], line }]
+   *   unchanged: [{ line, word }]           existing cards that already match
    *   repeats:   [{ line, usedLine, word }] earlier lines replaced by a later one
    *   errors:    [{ line, text, reason }]
+   *   headings:  [{ line, text }]           heading and note lines that were skipped
    */
-  function parseBulk(text, existing, tags, today) {
-    var result = { cards: [], updates: [], unchanged: [], repeats: [], errors: [] };
+  function parseBulk(text, existing, tags, today, type) {
+    type = TYPES.indexOf(type) !== -1 ? type : 'word';
+    var result = { cards: [], updates: [], unchanged: [], repeats: [], errors: [], headings: [] };
     var batchTags = parseTags(tags || []);
     var entries = [];
     var byKey = {};
@@ -267,19 +472,51 @@
       var raw = line.trim();
       if (!raw) return;
       var cols = raw.split('|').map(function (s) { return s.trim(); });
-      if (cols.length < 2) {
-        result.errors.push({ line: i + 1, text: raw, reason: 'missing "|"' });
-        return;
+      if (isHeadingLine(raw, cols)) { result.headings.push({ line: i + 1, text: raw }); return; }
+      var fail = function (reason) { result.errors.push({ line: i + 1, text: raw, reason: reason }); };
+      if (cols.length < 2) return fail('missing "|"');
+      var entry = { line: i + 1, type: type, word: '', partner: '', meaning: '', example: '', formality: '', useIn: [], tags: [] };
+      var tagCol = '';
+
+      if (type === 'word') {
+        var w = parseWordField(cols[0]);
+        entry.word = w.word;
+        entry.partner = w.partner;
+        entry.meaning = cols.length >= 3 ? cols.slice(1, -1).join(' | ') : cols[1];
+        tagCol = cols.length >= 3 ? cols[cols.length - 1] : '';
+        if (!entry.word) return fail('no word');
+        if (!entry.meaning) return fail('no meaning');
+      } else if (type === 'paraphrase') {
+        entry.word = cols[0].replace(/\s+/g, ' ');
+        var syns = parseSynonyms(cols[1]);
+        entry.meaning = syns.join(' / ');
+        var rest = [cols[0], cols[1]];
+        cols.slice(2).forEach(function (c) {
+          var f = parseFormality(c);
+          if (f && !entry.formality) entry.formality = f;
+          else rest.push(c);
+        });
+        var tail = splitTail(rest, 2);
+        entry.example = tail.text;
+        tagCol = tail.tag;
+        if (!entry.word) return fail('no phrase');
+        if (!syns.length) return fail('no paraphrases');
+      } else {
+        entry.word = cols[0].replace(/\s+/g, ' ');
+        entry.meaning = cols[1];
+        var use = parseUseIn(cols[2] || '');
+        if (use.unknown.length) {
+          return fail('"' + use.unknown.join(', ') + '" in the "use in" column: write Writing Task 1, Writing Task 2 or Speaking, or leave it empty with "| |"');
+        }
+        entry.useIn = use.list;
+        var tail2 = splitTail(cols, 3);
+        entry.example = tail2.text;
+        tagCol = tail2.tag;
+        if (!entry.word) return fail('no phrase');
+        if (!entry.meaning) return fail('no meaning');
       }
-      var w = parseWordField(cols[0]);
-      var meaning = cols.length >= 3 ? cols.slice(1, -1).join(' | ') : cols[1];
-      var lineTags = cols.length >= 3 ? parseTags(cols[cols.length - 1]) : [];
-      if (!w.word || !meaning) {
-        result.errors.push({ line: i + 1, text: raw, reason: !w.word ? 'no word' : 'no meaning' });
-        return;
-      }
-      var entry = { line: i + 1, word: w.word, partner: w.partner, meaning: meaning, tags: parseTags(lineTags.concat(batchTags)) };
-      var key = normalize(w.word);
+      entry.tags = parseTags(parseTags(tagCol).concat(batchTags));
+      var key = normalize(entry.word);
       if (byKey.hasOwnProperty(key)) {
         var at = byKey[key];
         result.repeats.push({ line: entries[at].line, usedLine: entry.line, word: entries[at].word });
@@ -291,16 +528,19 @@
     });
 
     entries.forEach(function (e) {
-      var prev = findDuplicate(existing || [], e.word);
+      var prev = findDuplicate(existing || [], e.word, null, type);
       if (!prev) {
         result.cards.push(makeCard(e, today));
         return;
       }
-      var next = Object.assign({}, prev, { tags: (prev.tags || []).slice() });
+      var next = Object.assign({}, prev, { tags: (prev.tags || []).slice(), useIn: (prev.useIn || []).slice() });
       var changes = [];
       if (e.meaning !== prev.meaning) { next.meaning = e.meaning; changes.push('meaning'); }
       if (e.partner && e.partner !== prev.partner) { next.partner = e.partner; changes.push('partner'); }
       if (e.tags.length && !sameTags(e.tags, prev.tags || [])) { next.tags = e.tags; changes.push('tags'); }
+      if (e.example && e.example !== prev.example) { next.example = e.example; changes.push('example'); }
+      if (e.formality && e.formality !== prev.formality) { next.formality = e.formality; changes.push('formality'); }
+      if (e.useIn.length && e.useIn.join('|') !== (prev.useIn || []).join('|')) { next.useIn = e.useIn.slice(); changes.push('useIn'); }
       if (changes.length) result.updates.push({ card: next, previous: prev, changes: changes, line: e.line });
       else result.unchanged.push({ line: e.line, word: prev.word });
     });
@@ -430,6 +670,16 @@
   function buildQuizQuestion(card) {
     var sentence = (card.example || '').trim();
     var word = card.word.trim();
+    var type = cardType(card);
+    if (type === 'paraphrase') {
+      // Show the phrase; any one listed paraphrase is a right answer.
+      var syns = synonymsOf(card);
+      return {
+        cardId: card.id, type: 'paraphrase', cardType: type,
+        phrase: word, answers: syns, answer: syns.join(' / '),
+        formality: card.formality || ''
+      };
+    }
     if (sentence && word) {
       var stems = [word];
       var lw = word.toLowerCase();
@@ -443,7 +693,7 @@
           var token = m[2];
           return {
             cardId: card.id,
-            type: 'sentence',
+            type: 'sentence', cardType: type,
             before: sentence.slice(0, start),
             after: sentence.slice(start + token.length),
             answer: token,
@@ -453,9 +703,30 @@
           };
         }
       }
+      // Phrases: also find other forms ("plays a vital role in", "interest rates").
+      if (/\s/.test(word)) {
+        var forms = wordForms(word);
+        var fre = new RegExp('(^|[^A-Za-z])(' + forms.map(function (f) {
+          return escapeRegExp(f).replace(/ /g, '\\s+');
+        }).join('|') + ')(?![A-Za-z])', 'i');
+        var fm = fre.exec(sentence);
+        if (fm) {
+          var fstart = fm.index + fm[1].length;
+          var ftoken = fm[2];
+          return {
+            cardId: card.id, type: 'sentence', cardType: type,
+            before: sentence.slice(0, fstart),
+            after: sentence.slice(fstart + ftoken.length),
+            answer: ftoken,
+            hint: maskWord(card.meaning, word),
+            meaning: card.meaning,
+            inflected: normalize(ftoken) !== normalize(word)
+          };
+        }
+      }
     }
     return {
-      cardId: card.id, type: 'meaning',
+      cardId: card.id, type: 'meaning', cardType: type,
       clue: maskWord(card.meaning, word),     // e.g. "a lot. e.g. Use rose ____ in 2026."
       meaning: card.meaning,
       answer: word, partner: card.partner
@@ -470,20 +741,38 @@
     return p[2] + ' ' + MONTHS[p[1] - 1] + ' ' + p[0];
   }
 
+  // Right or wrong for one quiz answer. Paraphrase questions accept any listed paraphrase.
+  function checkQuizAnswer(q, typed) {
+    if (q.type === 'paraphrase') return matchSynonym(typed, q.answers) !== null;
+    return checkSpelling(typed, q.answer);
+  }
+
+  // "week 1", "week 1 · Paraphrase", "All cards", "Paraphrase cards"
+  function filterLabel(tag, type) {
+    if (!type) return tag || 'All cards';
+    return tag ? tag + ' · ' + TYPE_NAMES[type] : TYPE_NAMES[type] + ' cards';
+  }
+
   /*
    * Plain-text quiz result for copying:
    *   Quiz 24 Dec 2026 | week 1 | Score 1/3
    *   considerably - wrote: (nothing)
    *   recruitment - wrote: frecruite
    *   rapidly - correct
+   *   a lot of - correct: numerous
+   *   a lot of (numerous / a great deal of) - wrote: many
    */
   function formatQuizResult(r) {
     var score = r.answers.filter(function (a) { return a && a.correct; }).length;
-    var lines = ['Quiz ' + longDate(r.date) + ' | ' + (r.tag || 'All cards') + ' | Score ' + score + '/' + r.questions.length];
+    var lines = ['Quiz ' + longDate(r.date) + ' | ' + filterLabel(r.tag, r.type) + ' | Score ' + score + '/' + r.questions.length];
     r.questions.forEach(function (q, i) {
       var a = r.answers[i];
-      if (a && a.correct) lines.push(q.answer + ' - correct');
-      else lines.push(q.answer + ' - wrote: ' + (a && a.typed.trim() ? a.typed.trim() : '(nothing)'));
+      var typed = a && a.typed.trim() ? a.typed.trim() : '';
+      if (q.type === 'paraphrase') {
+        if (a && a.correct) lines.push(q.phrase + ' - correct: ' + typed);
+        else lines.push(q.phrase + ' (' + q.answer + ') - wrote: ' + (typed || '(nothing)'));
+      } else if (a && a.correct) lines.push(q.answer + ' - correct');
+      else lines.push(q.answer + ' - wrote: ' + (typed || '(nothing)'));
     });
     return lines.join('\n');
   }
@@ -498,10 +787,9 @@
     return a;
   }
 
-  // tag: a tag name, or '' for all cards.
-  function buildQuiz(cards, tag, count, rng) {
-    var pool = tag ? cards.filter(function (c) { return hasTag(c, tag); }) : cards.slice();
-    return shuffle(pool, rng).slice(0, count).map(buildQuizQuestion);
+  // filter: a tag name ('' for all cards), or { tag, type }.
+  function buildQuiz(cards, filter, count, rng) {
+    return shuffle(filterCards(cards, filter), rng).slice(0, count).map(buildQuizQuestion);
   }
 
   /* ---------- Stats ---------- */
@@ -517,20 +805,24 @@
     return n;
   }
 
-  function computeStats(cards, reviewDays, today) {
+  // newPerDay: the daily new-card limit (a number, or null/undefined for none).
+  function computeStats(cards, reviewDays, today, newPerDay) {
     var boxes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    var correct = 0, wrong = 0, due = 0, noSentence = 0;
+    var correct = 0, wrong = 0, noSentence = 0;
     cards.forEach(function (c) {
       boxes[c.box] = (boxes[c.box] || 0) + 1;
       correct += c.timesCorrect || 0;
       wrong += c.timesWrong || 0;
-      if (isDue(c, today)) due++;
       if (!c.example) noSentence++;
     });
     var answered = correct + wrong;
+    var q = reviewQueue(cards, today, null, newPerDay);
     return {
       total: cards.length,
-      due: due,
+      due: q.cards.length,
+      newWaiting: q.waiting,
+      newToday: q.newToday,
+      types: countTypes(cards),
       boxes: boxes,
       streak: computeStreak(reviewDays, today),
       reviewedToday: (reviewDays || []).indexOf(today) !== -1,
@@ -555,7 +847,11 @@
     return {
       version: DATA_VERSION, cards: [], reviewDays: [], quizHistory: [],
       // askSentence: open the "write your sentence" form for cards without one (off by default)
-      settings: { theme: null, reverse: false, quizTag: null, quizCount: 5, reviewTag: '', askSentence: false }
+      // newPerDay: daily limit on new cards (null = no limit). reviewType / quizType: '' = all card types.
+      settings: {
+        theme: null, reverse: false, quizTag: null, quizCount: 5, reviewTag: '', askSentence: false,
+        newPerDay: DEFAULT_NEW_PER_DAY, reviewType: '', quizType: ''
+      }
     };
   }
 
@@ -576,6 +872,11 @@
       if (raw.settings.quizCount === 10) s.settings.quizCount = 10;
       if (typeof raw.settings.reviewTag === 'string') s.settings.reviewTag = raw.settings.reviewTag;
       s.settings.askSentence = raw.settings.askSentence === true;
+      var npd = raw.settings.newPerDay;
+      if (npd === null) s.settings.newPerDay = null;
+      else if (typeof npd === 'number' && npd >= 1 && npd <= 999 && Math.floor(npd) === npd) s.settings.newPerDay = npd;
+      if (TYPES.indexOf(raw.settings.reviewType) !== -1) s.settings.reviewType = raw.settings.reviewType;
+      if (TYPES.indexOf(raw.settings.quizType) !== -1) s.settings.quizType = raw.settings.quizType;
     }
     return s;
   }
@@ -638,13 +939,13 @@
     return { cards: cards, reviewDays: reviewDays, quizHistory: quizHistory, skipped: skipped };
   }
 
-  // Add the imported cards you don't already have (same id or same word = already have).
+  // Add the imported cards you don't already have (same id, or same word and type = already have).
   function mergeCards(existing, incoming) {
     var ids = {};
     existing.forEach(function (c) { ids[c.id] = true; });
     var result = existing.slice(), added = 0, skipped = 0;
     incoming.forEach(function (c) {
-      if (ids[c.id] || findDuplicate(result, c.word)) { skipped++; return; }
+      if (ids[c.id] || findDuplicate(result, c.word, null, cardType(c))) { skipped++; return; }
       ids[c.id] = true;
       result.push(c);
       added++;
@@ -671,6 +972,26 @@
     INTERVALS: INTERVALS,
     SEED_LINES: SEED_LINES,
     SEED_TAG: SEED_TAG,
+    TYPES: TYPES,
+    TYPE_NAMES: TYPE_NAMES,
+    FORMALITY: FORMALITY,
+    USE_IN: USE_IN,
+    DEFAULT_NEW_PER_DAY: DEFAULT_NEW_PER_DAY,
+    cardType: cardType,
+    parseSynonyms: parseSynonyms,
+    synonymsOf: synonymsOf,
+    parseFormality: parseFormality,
+    parseUseIn: parseUseIn,
+    matchSynonym: matchSynonym,
+    closestSynonym: closestSynonym,
+    editDistance: editDistance,
+    matchesFilter: matchesFilter,
+    filterCards: filterCards,
+    countTypes: countTypes,
+    isNew: isNew,
+    reviewQueue: reviewQueue,
+    checkQuizAnswer: checkQuizAnswer,
+    filterLabel: filterLabel,
     todayStr: todayStr,
     toDateStr: toDateStr,
     addDays: addDays,

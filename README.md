@@ -57,12 +57,13 @@ Choose the type at the top of the **Add card** form or the **Bulk import** box. 
 
 **Review: any card, any time**
 
-There are no due dates and no daily limit. Every review goes through **all** the cards in the tag and type you choose, in random order, as often as you like.
+There are no due dates and no daily limit. A review goes through the cards in the tag and type you choose, in random order, as often as you like: all of them, or only as many as you pick under **How many**.
 
 - **Tag** and **Type** (top of the Review tab): choose *All tags* or one tag, e.g. *week 2*, and *All types* or one card type. Each choice shows how many cards it has, and your choices are remembered. **Review N cards** starts the review.
+- **How many** (under Tag and Type): *All*, or 5, 10, 15, 20, 25, 30, 40, 50, 75 or 100 cards picked at random from that tag + type. The button then says, for example, **Review 20 of 150 cards**. If the tag + type has fewer cards than you picked, the review uses all of them.
 - If a tag + type has no cards (for example *Paraphrase* in a tag that only has word cards), the Review tab says so, tells you what that tag does have, and gives you **All types** / **All tags** buttons. The Quiz tab does the same.
 - **Boxes** show how well you know a card: **Got it** moves it up one box (Box 5 stays in Box 5), **Again** sends it back to Box 1 and shows it again at the end of this review. That repeat is practice only, so it stays in Box 1. Use **Sort: Lowest box** on the Cards tab to see the cards you know least.
-- **The result** comes at the end: your score (right first time), Got it / Again / Skipped, and a **To work on** list of the cards you pressed Again for. **Review these cards again** starts the same review straight away. **End** in the middle of a review shows the result so far.
+- **The result** comes at the end: your score (right first time), Got it / Again / Skipped, and a **To work on** list of the cards you pressed Again for. **Same N cards again** reviews exactly those cards again. When you chose a number under How many, **New set of N** picks another N at random. **End** in the middle of a review shows the result so far.
 - **Normal mode:** you see the word (and partner word, e.g. *vulnerable (to)*), recall the meaning, then tap the card or press **Space** to flip. On a keyboard: **1** or **←** = Again, **2** or **→** = Got it.
 - **Paraphrase cards:** you see the phrase. Say a paraphrase, or type one in the box under the card (it's optional), then flip (Enter in the box, **Show answer**, a tap on the card or **Space**). If you typed something, the back tells you whether it's on the list and highlights it. You still press Got it or Again yourself.
 - **Phrase cards:** like word cards; the back also shows where to use the phrase.
@@ -71,7 +72,7 @@ There are no due dates and no daily limit. Every review goes through **all** the
 - Cards without your own example sentence show *"No example sentence yet"* with a **Write one** button on the back. The pop-up asking for a sentence is **off by default**. To turn it back on, tick *"Ask me to write an example sentence for cards that have none"* on the Review tab. When it's on, the edit form opens for those cards with *"Write your own example sentence first!"*, and you can write one or tap **Skip for now**.
 - **Show Khmer** reveals the Khmer meaning, which is hidden by default.
 
-**Quiz** (for the Saturday test): choose a tag, a card type and 5 or 10 questions. Each question is your example sentence with the word replaced by `____`. Other forms of the word also work (e.g. *organised*, *varieties*, *plays a vital role in*), and then the answer is the form used in the sentence. Cards without a sentence use the meaning as the clue. **Paraphrase cards** show the phrase, and you type any one paraphrase. Every listed paraphrase is accepted, in any capitals, and a note in brackets is optional (*numerous (+ plural noun)* accepts *numerous*). Quizzes don't change your boxes.
+**Quiz** (for the Saturday test): choose a tag, a card type and the **Number of questions**: 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, or *All* (one question for every card in that tag + type). The questions are picked at random. Each question is your example sentence with the word replaced by `____`. Other forms of the word also work (e.g. *organised*, *varieties*, *plays a vital role in*), and then the answer is the form used in the sentence. Cards without a sentence use the meaning as the clue. **Paraphrase cards** show the phrase, and you type any one paraphrase. Every listed paraphrase is accepted, in any capitals, and a note in brackets is optional (*numerous (+ plural noun)* accepts *numerous*). Quizzes don't change your boxes.
 
 Wherever the meaning is shown as a clue (quiz questions and hints, and Reverse review mode), the word itself and its forms (-s, -es, -ed, -ing, -ly, -ies, e.g. *organised*, *varieties*, *humbly*, *looked after*) are replaced with `____`, so an "e.g." example doesn't give the answer away. The full meaning is shown after you answer.
 
@@ -91,7 +92,7 @@ When you chose a card type, the first line says so, e.g. `Quiz 24 Dec 2026 | wee
 
 If the browser blocks copying, the text appears in a box so you can select it and copy it by hand.
 
-**Stats:** total cards, cards known well (Box 5), cards in each box, review streak (days in a row with at least one review; it stays alive until the end of today if you reviewed yesterday), accuracy (first answers in reviews: right ÷ all) and cards of each type.
+**Stats:** total cards, cards known well (Box 5), cards in each box, review streak (days in a row with at least one review; it stays alive until the end of today if you reviewed yesterday), accuracy (first answers in reviews: right ÷ all) and cards of each type. The bottom of the Stats tab shows the app version (e.g. *Version v1.0.1*), so you can tell when the website has the latest update. If you change the app, raise `APP_VERSION` in `js/app.js` and the `?v=` numbers in `index.html` together; the new `?v=` makes phones download the new files instead of using old saved copies.
 
 **Delete several cards:** on the Cards tab, tap **Select**, tap the cards you want (or **Select all** for every card the current search or tag filter shows), then **Delete**. Changing the filter takes hidden cards out of the selection, so you only delete cards you can see. Press **Done**, **✕** or **Esc** to stop selecting.
 

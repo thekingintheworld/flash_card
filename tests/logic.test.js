@@ -801,3 +801,29 @@ test('bulk import skips heading and note lines in a word list', () => {
   const w = L.parseBulk('word | meaning | tag\nrapidly | very quickly', [], [], TODAY);
   assert.deepEqual(w.cards.map(c => c.word), ['rapidly']);
 });
+
+test('"How many cards": pickCards and buildQuiz take N at random, 0 = all', () => {
+  const cards = [];
+  for (let i = 0; i < 30; i++) cards.push(L.makeCard({ word: 'w' + i, meaning: 'm' + i, tags: ['big'] }, TODAY));
+  const five = L.pickCards(cards, 5);
+  assert.equal(five.length, 5);
+  assert.equal(new Set(five.map(c => c.id)).size, 5, 'no repeats');
+  assert.equal(L.pickCards(cards, 0).length, 30, '0 = all');
+  assert.equal(L.pickCards(cards, 100).length, 30, 'more than there are = all');
+  assert.equal(L.buildQuiz(cards, 'big', 20).length, 20);
+  assert.equal(L.buildQuiz(cards, 'big', 0).length, 30, 'quiz with All = one question per card');
+  assert.ok(L.COUNT_CHOICES.includes(0) && L.COUNT_CHOICES.includes(25));
+});
+
+test('settings keep a valid quiz and review count, and fall back otherwise', () => {
+  const d = L.normalizeState({ cards: [] }).settings;
+  assert.equal(d.quizCount, 5, 'quiz default 5');
+  assert.equal(d.reviewCount, 0, 'review default all');
+  const ok = L.normalizeState({ cards: [], settings: { quizCount: 0, reviewCount: 20 } }).settings;
+  assert.equal(ok.quizCount, 0);
+  assert.equal(ok.reviewCount, 20);
+  assert.equal(L.normalizeState({ cards: [], settings: { quizCount: 10 } }).settings.quizCount, 10, 'old 10 still works');
+  const bad = L.normalizeState({ cards: [], settings: { quizCount: 7, reviewCount: '20' } }).settings;
+  assert.equal(bad.quizCount, 5);
+  assert.equal(bad.reviewCount, 0);
+});

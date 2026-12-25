@@ -246,6 +246,7 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
 .switch-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; text-align: left; font-size: .92rem; color: var(--text-2); cursor: pointer; }
 .switch-row input { width: 22px; height: 22px; min-height: 0; padding: 0; flex: none; accent-color: var(--accent); }
 .session-bar .btn.small { min-height: 40px; padding: 0 12px; }
+.app-version { margin: 8px 0 4px; text-align: center; font-size: .8rem; color: var(--text-2); }
 .empty-filter { margin-top: 16px; padding: 14px; border-radius: 14px; background: var(--warn-soft); color: var(--warn-ink); }
 .empty-filter p { margin: 0 0 10px; }
 .empty-filter .btn { margin-top: 0; min-height: 48px; font-size: 1rem; }

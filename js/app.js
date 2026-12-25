@@ -3,6 +3,8 @@
   'use strict';
 
   var L = window.FlashLogic;
+  // Shown at the bottom of the Stats tab. Change it with each update (and the ?v= in index.html).
+  var APP_VERSION = 'v1.0.1';
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
@@ -254,10 +256,18 @@
    * any time: there are no due dates. Got it / Again move the card's box
    * (its level), and the result is shown at the end.
    */
-  function startReview() {
-    var cards = L.shuffle(L.filterCards(state.cards, reviewFilter()));
+  // ids: review exactly these cards again (the result screen's "Same cards again").
+  // Otherwise pick "How many cards" at random from the tag + type.
+  function startReview(ids) {
+    var pool = L.filterCards(state.cards, reviewFilter());
+    var cards = ids
+      ? L.shuffle(ids.map(getCard).filter(Boolean))
+      : L.pickCards(pool, countChoice('reviewCount'));
     if (!cards.length) return;
     session = {
+      ids: cards.map(function (c) { return c.id; }),
+      // fewer cards than the tag + type has: the result offers "New set of N"
+      limited: ids ? !!(session && session.limited) : cards.length < pool.length,
       s: L.createSession(cards.map(function (c) { return c.id; })),
       mode: state.settings.reverse ? 'reverse' : 'normal',
       flipped: false,
@@ -556,7 +566,8 @@
       '<div class="hero-label">' + (answered ? pct + '% right first time' : 'No cards answered') + '</div>' +
       '<p style="margin-top:16px">Got it: <b>' + ft.gotIt + '</b> · Again: <b>' + ft.again + '</b>' +
         (session.skipped ? ' · Skipped: <b>' + session.skipped + '</b>' : '') + '</p>' +
-      '<button type="button" class="btn big" data-action="start-review">Review these cards again</button>' +
+      '<button type="button" class="btn big" data-action="review-same" id="reviewSameBtn">Same ' + plural(session.ids.length, 'card') + ' again</button>' +
+      (session.limited ? '<button type="button" class="btn big" data-action="start-review" id="reviewNewSetBtn">New set of ' + session.ids.length + '</button>' : '') +
       '<button type="button" class="btn primary big" data-action="end-review">Done</button>' +
       '</div>' +
       (missed.length
@@ -592,6 +603,19 @@
       '</div></div>';
   }
 
+  // The saved "How many cards" choice (0 = all).
+  function countChoice(key) {
+    var n = state.settings[key];
+    return L.COUNT_CHOICES.indexOf(n) !== -1 ? n : (key === 'quizCount' ? 5 : 0);
+  }
+
+  // <select> options for "How many cards": 5, 10 ... 100, All (N)
+  function countOptionsHtml(current, poolSize) {
+    return L.COUNT_CHOICES.map(function (n) {
+      return '<option value="' + n + '"' + (n === current ? ' selected' : '') + '>' + (n ? n : 'All (' + poolSize + ')') + '</option>';
+    }).join('');
+  }
+
   function renderReviewHome(view) {
     var t = today();
     var st = L.computeStats(state.cards, state.reviewDays, t);
@@ -613,17 +637,23 @@
     var typeSelect = '<label for="reviewType">Type</label>' +
       '<select id="reviewType">' + typeOptionsHtml(type, function (ty) { return count({ tag: tag, type: ty }); }) + '</select>';
     var where = filterWords(tag, type);
+    var howMany = countChoice('reviewCount');
+    var take = howMany && howMany < pool.length ? howMany : pool.length;
+    var countSelect = '<label for="reviewCount">How many</label>' +
+      '<select id="reviewCount">' + countOptionsHtml(howMany, pool.length) + '</select>';
     var body;
     if (!state.cards.length) {
       body = '<p class="muted" style="margin-top:12px">You have no cards. Add some on the Cards tab.</p>';
     } else if (!pool.length) {
       body = emptyFilterHtml(tag, type, 'review');
     } else {
-      body = '<button type="button" class="btn primary big" data-action="start-review" id="startReviewBtn">Review ' + plural(pool.length, 'card') + '</button>';
+      body = '<button type="button" class="btn primary big" data-action="start-review" id="startReviewBtn">Review ' +
+        (take < pool.length ? take + ' of ' + plural(pool.length, 'card') : plural(pool.length, 'card')) + '</button>' +
+        (take < pool.length ? '<p class="muted small" style="margin-top:8px">' + take + ' cards picked at random' + where + '.</p>' : '');
     }
     view.innerHTML =
       '<div class="panel hero">' +
-        '<div class="review-tag">' + tagSelect + typeSelect + '</div>' +
+        '<div class="review-tag">' + tagSelect + typeSelect + countSelect + '</div>' +
         '<div class="hero-num">' + pool.length + '</div>' +
         '<div class="hero-label">' + (pool.length === 1 ? 'card' : 'cards') + where + '</div>' +
         '<div class="segmented" role="group" aria-label="Review mode" style="margin-top:20px">' +
@@ -648,6 +678,7 @@
     var a = e.target.closest('[data-action]');
     var action = a && a.dataset.action;
     if (action === 'start-review') return startReview();
+    if (action === 'review-same') return startReview(session.ids);
     if (action === 'review-all-types') { state.settings.reviewType = ''; save(); return renderReview(); }
     if (action === 'review-all-tags') { state.settings.reviewTag = ''; save(); return renderReview(); }
     if (action === 'end-review') return endReview();
@@ -687,6 +718,7 @@
     }
     if (e.target.id === 'reviewTag') state.settings.reviewTag = e.target.value;
     else if (e.target.id === 'reviewType') state.settings.reviewType = e.target.value;
+    else if (e.target.id === 'reviewCount') state.settings.reviewCount = Number(e.target.value);
     else return;
     save();
     renderReview();
@@ -1462,7 +1494,7 @@
     var tags = L.allTags(state.cards);
     var tag = quizTagChoice();
     var type = quizTypeChoice();
-    var count = state.settings.quizCount === 10 ? 10 : 5;
+    var count = countChoice('quizCount');
     var pool = quizPool(tag);
     var kinds = { sentence: 0, meaning: 0, paraphrase: 0 };
     pool.forEach(function (c) { kinds[L.buildQuizQuestion(c).type]++; });
@@ -1470,9 +1502,11 @@
     var info;
     if (!pool.length) info = '';
     else {
-      info = pool.length < count
-        ? 'Only ' + plural(pool.length, 'card') + ' here, so the quiz will have ' + pool.length + ' questions. '
-        : '';
+      info = !count
+        ? 'The quiz will have ' + plural(pool.length, 'question') + ', one for every card. '
+        : pool.length < count
+          ? 'Only ' + plural(pool.length, 'card') + ' here, so the quiz will have ' + plural(pool.length, 'question') + '. '
+          : count + ' cards picked at random from ' + pool.length + '. ';
       if (gapCards) {
         info += kinds.sentence === gapCards
           ? (kinds.paraphrase ? 'Every word and phrase card has a gap-fill sentence. ' : 'Every card has a gap-fill sentence. ')
@@ -1494,11 +1528,8 @@
           '</select></div>' +
         '<div class="field"><label for="quizType">Card type</label>' +
           '<select id="quizType">' + typeOptionsHtml(type, function (ty) { return quizPool(tag, ty).length; }) + '</select></div>' +
-        '<div class="field"><span id="quizCountLabel" style="font-weight:650;font-size:.95rem">Number of questions</span>' +
-          '<div class="segmented" role="group" aria-labelledby="quizCountLabel">' +
-            '<button type="button" data-action="quiz-count" data-count="5" aria-pressed="' + (count === 5) + '">5</button>' +
-            '<button type="button" data-action="quiz-count" data-count="10" aria-pressed="' + (count === 10) + '">10</button>' +
-          '</div></div>' +
+        '<div class="field"><label for="quizCount">Number of questions</label>' +
+          '<select id="quizCount">' + countOptionsHtml(count, pool.length) + '</select></div>' +
         (pool.length
           ? '<p class="muted small">' + esc(info) + '</p>' +
             '<button type="button" class="btn primary big block" data-action="start-quiz">Start quiz</button>'
@@ -1512,7 +1543,7 @@
   function startQuiz(questions, tag, type) {
     var t = tag === undefined ? quizTagChoice() : tag;
     var ty = type === undefined ? quizTypeChoice() : type;
-    var count = state.settings.quizCount === 10 ? 10 : 5;
+    var count = countChoice('quizCount');
     var qs = questions || L.buildQuiz(state.cards, { tag: t, type: ty }, count);
     if (!qs.length) return;
     quiz = { questions: qs, index: 0, answers: [], checkedAt: 0, tag: t, type: ty, finished: false };
@@ -1626,10 +1657,6 @@
     var action = a.dataset.action;
     if (action === 'copy-result') {
       copyQuizResult();
-    } else if (action === 'quiz-count') {
-      state.settings.quizCount = Number(a.dataset.count);
-      save();
-      renderQuiz();
     } else if (action === 'quiz-all-types') {
       state.settings.quizType = ''; save(); renderQuiz();
     } else if (action === 'quiz-all-tags') {
@@ -1651,9 +1678,10 @@
   });
 
   $('#view-quiz').addEventListener('change', function (e) {
-    if (e.target.id === 'quizTag' || e.target.id === 'quizType') {
+    if (e.target.id === 'quizTag' || e.target.id === 'quizType' || e.target.id === 'quizCount') {
       if (e.target.id === 'quizTag') state.settings.quizTag = e.target.value;
-      else state.settings.quizType = e.target.value;
+      else if (e.target.id === 'quizType') state.settings.quizType = e.target.value;
+      else state.settings.quizCount = Number(e.target.value);
       save();
       renderQuiz();
     }
@@ -1709,7 +1737,8 @@
       '</div>' +
       (hist.length ? '<div class="panel"><h3>Recent quiz scores</h3><ul class="result-list">' + hist.map(function (h) {
         return '<li><span><b>' + h.score + '/' + h.total + '</b> · ' + esc(L.filterLabel(h.tag, h.type)) + '</span><span class="muted small">' + esc(friendlyDate(h.date)) + '</span></li>';
-      }).join('') + '</ul></div>' : '');
+      }).join('') + '</ul></div>' : '') +
+      '<p class="app-version" id="appVersion">Version ' + APP_VERSION + '</p>';
   }
 
   /* ---------- Dialog close buttons ---------- */

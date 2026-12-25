@@ -26,6 +26,16 @@
   var FORMALITY = ['informal', 'neutral', 'formal'];
   var USE_IN = ['Writing Task 1', 'Writing Task 2', 'Speaking'];
   var DEFAULT_NEW_PER_DAY = 10;
+  // "How many cards" for a review or quiz. 0 = all the cards in the tag and type.
+  var COUNT_CHOICES = [5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 0];
+
+  function validCount(n) { return typeof n === 'number' && COUNT_CHOICES.indexOf(n) !== -1; }
+
+  // count cards picked at random from the list (0 = all of them, shuffled)
+  function pickCards(cards, count, rng) {
+    var all = shuffle(cards, rng);
+    return count > 0 ? all.slice(0, count) : all;
+  }
 
   var SEED_TAG = 'week 1';
   var SEED_LINES = [
@@ -788,8 +798,9 @@
   }
 
   // filter: a tag name ('' for all cards), or { tag, type }.
+  // count: how many questions (0 = one for every card).
   function buildQuiz(cards, filter, count, rng) {
-    return shuffle(filterCards(cards, filter), rng).slice(0, count).map(buildQuizQuestion);
+    return pickCards(filterCards(cards, filter), count, rng).map(buildQuizQuestion);
   }
 
   /* ---------- Stats ---------- */
@@ -849,7 +860,7 @@
       // askSentence: open the "write your sentence" form for cards without one (off by default)
       // newPerDay: daily limit on new cards (null = no limit). reviewType / quizType: '' = all card types.
       settings: {
-        theme: null, reverse: false, quizTag: null, quizCount: 5, reviewTag: '', askSentence: false,
+        theme: null, reverse: false, quizTag: null, quizCount: 5, reviewCount: 0, reviewTag: '', askSentence: false,
         newPerDay: DEFAULT_NEW_PER_DAY, reviewType: '', quizType: ''
       }
     };
@@ -869,7 +880,8 @@
       if (raw.settings.theme === 'light' || raw.settings.theme === 'dark') s.settings.theme = raw.settings.theme;
       s.settings.reverse = !!raw.settings.reverse;
       if (typeof raw.settings.quizTag === 'string') s.settings.quizTag = raw.settings.quizTag;
-      if (raw.settings.quizCount === 10) s.settings.quizCount = 10;
+      if (validCount(raw.settings.quizCount)) s.settings.quizCount = raw.settings.quizCount;
+      if (validCount(raw.settings.reviewCount)) s.settings.reviewCount = raw.settings.reviewCount;
       if (typeof raw.settings.reviewTag === 'string') s.settings.reviewTag = raw.settings.reviewTag;
       s.settings.askSentence = raw.settings.askSentence === true;
       var npd = raw.settings.newPerDay;
@@ -977,6 +989,8 @@
     FORMALITY: FORMALITY,
     USE_IN: USE_IN,
     DEFAULT_NEW_PER_DAY: DEFAULT_NEW_PER_DAY,
+    COUNT_CHOICES: COUNT_CHOICES,
+    pickCards: pickCards,
     cardType: cardType,
     parseSynonyms: parseSynonyms,
     synonymsOf: synonymsOf,

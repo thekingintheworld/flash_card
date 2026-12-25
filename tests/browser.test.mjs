@@ -388,7 +388,9 @@ async function run() {
     const boxesBeforeQuiz = JSON.stringify(await page.eval(`return t.data().cards.map(c => [c.word, c.box, c.nextReview])`));
     await page.eval(`t.click('.tab[data-view="quiz"]')`);
     check('quiz defaults to tag "week 1"', await page.eval(`return t.$('#quizTag').value`) === 'week 1');
-    await page.eval(`t.click('[data-action="quiz-count"][data-count="5"]'); t.click('[data-action="start-quiz"]')`);
+    check('quiz count is a "Number of questions" list, 5 by default', await page.eval(`return t.$('#quizCount').value === '5' && t.$('#quizCount').options.length === 11 && t.text('#quizCount option[value="0"]').startsWith('All (')`));
+    await page.eval(`t.click('[data-action="start-quiz"]')`);
+    check('quiz has 5 questions', await page.eval(`return t.text('#view-quiz .session-count') === 'Question 1 of 5'`), await page.eval(`return t.text('#view-quiz .session-count')`));
     let sawGap = false, sawMeaning = false;
     for (let i = 0; i < 5; i++) {
       const q = await page.eval(`
@@ -802,8 +804,9 @@ async function run() {
     for (let i = 0; i < 4; i++) { await page.eval(`t.key(' '); t.key('2')`); await sleep(30); }
     check('result: 4/4', await page.eval(`return t.text('.hero-label') === 'Review done' && t.text('#reviewScore') === '4/4' && !t.$('#missedList')`));
     await page.shot('31-review-result');
-    await page.eval(`t.click('#view-review [data-action="start-review"]')`);
-    check('"Review these cards again" starts straight away with all 4', await page.eval(`return t.text('.session-count') === '4 left'`));
+    check('no limit: no "New set" button', await page.eval(`return t.text('#reviewSameBtn') === 'Same 4 cards again' && !t.$('#reviewNewSetBtn')`));
+    await page.eval(`t.click('#reviewSameBtn')`);
+    check('"Same 4 cards again" starts straight away with all 4', await page.eval(`return t.text('.session-count') === '4 left'`));
     await page.eval(`t.key(' '); t.key('1')`);
     await sleep(30);
     await page.eval(`t.click('[data-action="end-review"]')`);
@@ -831,8 +834,61 @@ async function run() {
     await page.eval(`t.click('[data-action="quiz-all-types"]')`);
     check('quiz "All types" fixes it', await page.eval(`return t.data().settings.quizType === '' && !!t.$('[data-action="start-quiz"]')`));
 
+    console.log('\nHow many cards: limit a review or quiz inside a tag + type');
+    await page.eval(`t.click('.tab[data-view="review"]')`);
+    await setSelect('#reviewTag', '');
+    await setSelect('#reviewType', '');
+    const allN = Number(await page.eval(`return t.text('.hero-num')`));
+    check('review "How many" defaults to All', await page.eval(`return t.$('#reviewCount').value === '0' && t.text('#reviewCount option[value="0"]') === 'All (${allN})'`));
+    await setSelect('#reviewCount', '5');
+    check('saved, and the button says 5 of N', await page.eval(`return t.data().settings.reviewCount === 5 && t.text('#startReviewBtn') === 'Review 5 of ${allN} cards'`),
+      await page.eval(`return t.text('#startReviewBtn')`));
+    await page.shot('33-review-how-many');
+    await page.eval(`t.click('#startReviewBtn')`);
+    check('the review has 5 cards', await page.eval(`return t.text('.session-count') === '5 left'`), await page.eval(`return t.text('.session-count')`));
+    const seen1 = [];
+    for (let i = 0; i < 5; i++) {
+      seen1.push(await page.eval(`return t.text('#flashcard .card-word')`));
+      await page.eval(`t.key(' '); t.key('2')`); await sleep(30);
+    }
+    check('5 different cards', new Set(seen1).size === 5, seen1);
+    check('result: 5/5 with "Same 5 cards again" and "New set of 5"', await page.eval(`return t.text('#reviewScore') === '5/5' && t.text('#reviewSameBtn') === 'Same 5 cards again' && t.text('#reviewNewSetBtn') === 'New set of 5'`));
+    await page.shot('34-review-limited-result');
+    await page.eval(`t.click('#reviewSameBtn')`);
+    const seen2 = [];
+    for (let i = 0; i < 5; i++) {
+      seen2.push(await page.eval(`return t.text('#flashcard .card-word')`));
+      await page.eval(`t.key(' '); t.key('2')`); await sleep(30);
+    }
+    check('"Same cards again" repeats exactly those 5', JSON.stringify([...seen2].sort()) === JSON.stringify([...seen1].sort()), [seen1, seen2]);
+    await page.eval(`t.click('#reviewNewSetBtn')`);
+    check('"New set" starts another 5', await page.eval(`return t.text('.session-count') === '5 left'`));
+    await page.eval(`t.endReview()`);
+    await setSelect('#reviewType', 'phrase');
+    check('limit bigger than the tag + type: reviews all of them', await page.eval(`return t.text('#startReviewBtn') === 'Review 3 cards'`), await page.eval(`return t.text('#startReviewBtn')`));
+    await setSelect('#reviewType', '');
+    await setSelect('#reviewCount', '0');
+    check('back to All', await page.eval(`return t.text('#startReviewBtn') === 'Review ${allN} cards'`));
+    await page.eval(`t.click('.tab[data-view="quiz"]')`);
+    await setSelect('#quizTag', '');
+    await setSelect('#quizType', '');
+    await setSelect('#quizCount', '0');
+    check('quiz "All": one question per card', await page.eval(`t.click('[data-action="start-quiz"]'); return t.text('#view-quiz .session-count') === 'Question 1 of ${allN}'`),
+      await page.eval(`return t.text('#view-quiz .session-count')`));
+    await page.eval(`t.click('[data-action="quit-quiz"]')`);
+    await setSelect('#quizCount', '15');
+    check('quiz 15 with fewer cards: says so and uses all', await page.eval(`return t.data().settings.quizCount === 15 && t.text('#view-quiz').includes('so the quiz will have ${allN} questions')`));
+    await setSelect('#quizCount', '5');
+    check('quiz 5: picked at random', await page.eval(`return t.text('#view-quiz').includes('5 cards picked at random from ${allN}')`));
+    await page.shot('35-quiz-how-many');
+
     console.log('\nStats without due dates');
     await page.eval(`t.click('.tab[data-view="stats"]')`);
+    await page.eval(`window.scrollTo(0, document.body.scrollHeight)`);
+    await sleep(100);
+    await page.shot('36-stats-version');
+    check('version line is not hidden behind the tab bar', await page.eval(`return t.$('#appVersion').getBoundingClientRect().bottom <= t.$('.tabbar, nav').getBoundingClientRect().top`));
+    check('Stats shows the version', await page.eval(`return t.text('#appVersion') === 'Version v1.0.1'`), await page.eval(`return t.text('#appVersion')`));
     check('stats: cards per type, no "due"', await page.eval(`return t.text('#typeCounts') === 'Words: 3 · Paraphrases: 2 · Phrases: 3' && !/\\bdue\\b/i.test(t.text('#view-stats'))`),
       await page.eval(`return [t.text('#typeCounts'), t.text('#view-stats')]`));
     await page.eval(`t.click('.tab[data-view="review"]')`);

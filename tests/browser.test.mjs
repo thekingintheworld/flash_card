@@ -816,6 +816,36 @@ async function run() {
     const w2 = await page.eval(`return document.documentElement.scrollWidth`);
     check('review home with the new filters fits in 390px', w2 <= 390, w2);
 
+    console.log('\nPractice any time (due or not)');
+    await page.eval(`const d = t.data(); d.cards.forEach(c => { c.nextReview = t.plus(4); }); d.settings.reviewType = 'paraphrase'; d.settings.reverse = false;
+      localStorage.setItem('ielts-flashcards-v1', JSON.stringify(d));`);
+    await page.reload();
+    check('nothing due, but "Practise all 2 cards" is there', await page.eval(`return t.text('.hero-num') === '0' && t.$('[data-action="start-review"]').disabled &&
+      t.text('#practiceBtn') === 'Practise all 2 cards' && t.$('#practiceBtn').classList.contains('primary')`), await page.eval(`return t.text('#practiceBtn')`));
+    await page.shot('31-practice-home');
+    const before = await page.eval(`const d = t.data(); return JSON.stringify([d.cards, d.reviewDays])`);
+    await page.eval(`t.click('#practiceBtn')`);
+    check('practice starts with every card in the filter', await page.eval(`return t.text('.session-count') === '2 left' && !!t.$('#practiceNote')`));
+    await page.eval(`t.key(' ')`);
+    await page.eval(`t.key('1')`);
+    check('"Again" in practice re-queues the card', await page.eval(`return t.text('.session-count') === '2 left'`), await page.eval(`return t.text('.session-count')`));
+    for (let i = 0; i < 5; i++) {
+      if (await page.eval(`return !t.$('#flashcard')`)) break;
+      await page.eval(`t.key(' '); t.key('2')`);
+      await sleep(30);
+    }
+    check('practice done screen', await page.eval(`return t.text('.hero-label') === 'Practice done' && t.text('#view-review .hero').includes("Practice doesn't change your boxes") && !!t.$('[data-action="start-practice"]')`),
+      await page.eval(`return t.text('#view-review .hero')`));
+    await page.shot('32-practice-done');
+    check('practice changed no boxes, dates, counts or review days', await page.eval(`const d = t.data(); return JSON.stringify([d.cards, d.reviewDays])`) === before);
+    // Reverse mode practice
+    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-reverse"]'); t.click('#practiceBtn')`);
+    await sleep(100);
+    await page.eval(`t.click('[data-action="give-up"]')`);
+    check('reverse practice: answer shown, no box message', await page.eval(`return t.text('.verdict') === 'The paraphrases are' && t.text('#view-review .panel').includes('end of this practice') && !t.text('#view-review .panel').includes('Back to Box 1')`));
+    await page.eval(`t.click('[data-action="end-review"]'); t.click('[data-action="mode-normal"]')`);
+    check('reverse practice changed nothing either', await page.eval(`const d = t.data(); return JSON.stringify([d.cards, d.reviewDays])`) === before);
+
     console.log('\nDark mode screenshot');
     await page.eval(`document.documentElement.dataset.theme = 'dark'; t.click('.tab[data-view="stats"]')`);
     await page.shot('14-dark');

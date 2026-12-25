@@ -252,11 +252,16 @@
   // Today's cards for a filter, with the daily new-card limit.
   function queueFor(filter) { return L.reviewQueue(state.cards, today(), filter, state.settings.newPerDay); }
 
-  function startReview() {
-    var due = L.shuffle(queueFor(reviewFilter()).cards);
+  /*
+   * practice = true: go through every card in the chosen tag and type, due or not.
+   * Practice never changes boxes, review dates or right/wrong counts.
+   */
+  function startReview(practice) {
+    var due = L.shuffle(practice ? L.filterCards(state.cards, reviewFilter()) : queueFor(reviewFilter()).cards);
     if (!due.length) return;
     session = {
       s: L.createSession(due.map(function (c) { return c.id; })),
+      practice: !!practice,
       mode: state.settings.reverse ? 'reverse' : 'normal',
       flipped: false,
       khmer: false,
@@ -288,7 +293,7 @@
     if (!item) return renderSessionDone(view);
     var card = getCard(item.id);
 
-    view.innerHTML = sessionBarHtml(item) + (session.mode === 'reverse' ? reverseQuestionHtml(card) : flashcardHtml(card));
+    view.innerHTML = sessionBarHtml(item) + practiceNoteHtml() + (session.mode === 'reverse' ? reverseQuestionHtml(card) : flashcardHtml(card));
 
     if (session.mode === 'reverse') {
       var input = $('#reverseInput');
@@ -313,6 +318,10 @@
       (item ? '<button type="button" class="btn small" data-action="skip-card" title="Next word without grading (S)">Skip<kbd class="kbd-hint">S</kbd></button>' : '') +
       '<button type="button" class="btn small ghost" data-action="end-review">End</button>' +
       '</div>';
+  }
+
+  function practiceNoteHtml() {
+    return session.practice ? '<p class="practice-note" id="practiceNote">Practice · your boxes and review dates don\'t change</p>' : '';
   }
 
   // Go to the next word without grading. The card stays due, so it comes back next review.
@@ -425,9 +434,12 @@
     var item = L.sessionCurrent(session.s);
     if (!item) return null;
     var card = getCard(item.id);
-    var updated = L.applyGrade(card, gotIt, today(), { repeat: item.repeat });
-    putCard(updated);
-    markReviewDay();
+    var updated = card;
+    if (!session.practice) {
+      updated = L.applyGrade(card, gotIt, today(), { repeat: item.repeat });
+      putCard(updated);
+      markReviewDay();
+    }
     L.sessionAnswer(session.s, gotIt);
     save();
     session.flipped = false;
@@ -440,7 +452,8 @@
     if (!session || session.mode !== 'normal' || !session.flipped) return;
     var r = gradeCurrent(gotIt);
     if (!r) return;
-    if (!gotIt) toast('Back to Box 1. You\'ll see it again at the end.');
+    if (session.practice) { if (!gotIt) toast('You\'ll see it again at the end.'); }
+    else if (!gotIt) toast('Back to Box 1. You\'ll see it again at the end.');
     else if (!r.repeat) toast('Box ' + r.card.box + ' · next review ' + friendlyDate(r.card.nextReview));
     renderReview();
   }
@@ -499,9 +512,9 @@
     if (!card) { session.checked = null; return renderReview(); }
     var t = typeOf(card);
     var verdict = c.correct
-      ? '<div class="verdict good">Correct!' + (c.repeat ? '' : ' Box ' + card.box + ', next review ' + friendlyDate(card.nextReview)) + '</div>'
+      ? '<div class="verdict good">Correct!' + (c.repeat || session.practice ? '' : ' Box ' + card.box + ', next review ' + friendlyDate(card.nextReview)) + '</div>'
       : '<div class="verdict bad">' + (c.typed.trim() ? 'Not quite' : (t === 'paraphrase' ? 'The paraphrases are' : 'The answer is')) + '</div>';
-    var again = '<p class="muted small">Back to Box 1. You\'ll try it again at the end of this session.</p>';
+    var again = '<p class="muted small">' + (session.practice ? '' : 'Back to Box 1. ') + 'You\'ll try it again at the end of this ' + (session.practice ? 'practice' : 'session') + '.</p>';
     var body;
     if (t === 'paraphrase') {
       body = (c.correct ? '' : paraphraseMissHtml(c.typed, L.synonymsOf(card)) + again) +
@@ -517,7 +530,7 @@
         '<div><div class="back-label">My example</div>' + exampleHtml(card) + '</div>' +
         khmerHtml(card, session.khmer);
     }
-    view.innerHTML = sessionBarHtml(null) +
+    view.innerHTML = sessionBarHtml(null) + practiceNoteHtml() +
       '<div class="panel">' + verdict + body + '</div>' +
       '<button type="button" class="btn primary big block" id="nextBtn" data-action="next">Next<kbd class="kbd-hint">Enter</kbd></button>';
     var b = $('#nextBtn');
@@ -536,13 +549,16 @@
     var ft = session.s.firstTry;
     var next = L.nextDueDate(state.cards, today());
     var dueNow = queueFor(null).cards.length;
+    var p = session.practice;
     view.innerHTML = '<div class="panel hero">' +
-      '<div class="hero-label">Session done</div>' +
+      '<div class="hero-label">' + (p ? 'Practice done' : 'Session done') + '</div>' +
       '<div class="hero-num">' + session.total + '</div>' +
-      '<div class="hero-label">' + (session.total === 1 ? 'card reviewed' : 'cards reviewed') + '</div>' +
+      '<div class="hero-label">' + (p ? (session.total === 1 ? 'card practised' : 'cards practised') : (session.total === 1 ? 'card reviewed' : 'cards reviewed')) + '</div>' +
       '<p style="margin-top:16px">Got it first time: <b>' + ft.gotIt + '</b> · Needed again: <b>' + ft.again + '</b></p>' +
-      (session.skipped ? '<p>Skipped: <b>' + session.skipped + '</b> (still due, they\'ll come back next review)</p>' : '') +
-      '<p class="muted">' + (dueNow ? plural(dueNow, 'card') + ' still due today.' : (next ? 'Next review: ' + friendlyDate(next) + '.' : '')) + '</p>' +
+      (session.skipped ? '<p>Skipped: <b>' + session.skipped + '</b>' + (p ? '' : ' (still due, they\'ll come back next review)') + '</p>' : '') +
+      (p ? '<p class="muted">Practice doesn\'t change your boxes or review dates.</p>' : '') +
+      '<p class="muted">' + (dueNow ? plural(dueNow, 'card') + ' due today.' : (next ? 'Next review: ' + friendlyDate(next) + '.' : '')) + '</p>' +
+      (p ? '<button type="button" class="btn big" data-action="start-practice">Practise again</button>' : '') +
       '<button type="button" class="btn primary big" data-action="end-review">Done</button>' +
       '</div>';
   }
@@ -623,6 +639,10 @@
           '<span>Ask me to write an example sentence for cards that have none</span></label>' +
         '<button type="button" class="btn primary big" data-action="start-review"' + (dueCount ? '' : ' disabled') + '>Review today</button>' +
         (doneMsg ? '<p class="muted" style="margin-top:12px">' + doneMsg + '</p>' : '') +
+        (pool.length
+          ? '<button type="button" class="btn big' + (dueCount ? '' : ' primary') + '" data-action="start-practice" id="practiceBtn">Practise all ' + plural(pool.length, 'card') + '</button>' +
+            '<p class="muted small" style="margin-top:8px">Practice: any time, due or not. Your boxes and review dates don\'t change.</p>'
+          : '') +
       '</div>' +
       '<div class="mini-stats">' +
         '<div><b>' + st.streak + '</b><span>day streak</span></div>' +
@@ -634,7 +654,8 @@
   $('#view-review').addEventListener('click', function (e) {
     var a = e.target.closest('[data-action]');
     var action = a && a.dataset.action;
-    if (action === 'start-review') return startReview();
+    if (action === 'start-review') return startReview(false);
+    if (action === 'start-practice') return startReview(true);
     if (action === 'end-review') return endReview();
     if (action === 'skip-card') return skipCard();
     if (action === 'mode-normal' || action === 'mode-reverse') {

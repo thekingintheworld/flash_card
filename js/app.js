@@ -4,7 +4,7 @@
 
   var L = window.FlashLogic;
   // Shown at the bottom of the Stats tab. Change it with each update (and the ?v= in index.html).
-  var APP_VERSION = 'v1.0.1';
+  var APP_VERSION = 'v1.0.2';
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
@@ -155,6 +155,7 @@
     if (currentView === 'review') renderReview();
     else if (currentView === 'cards') renderCards();
     else if (currentView === 'quiz') renderQuiz();
+    else if (currentView === 'lookup') renderLookup();
     else if (currentView === 'stats') renderStats();
   }
 
@@ -811,6 +812,7 @@
     $('#cardDialogTitle').textContent = card ? (opts.reminder ? 'Add your sentence' : 'Edit card') : 'Add card';
     $('#sentenceReminder').hidden = !opts.reminder;
     $('#f-word').value = card ? card.word : '';
+    updateFormCambridge();
     $('#f-partner').value = card ? card.partner : '';
     $('#f-meaning').value = card ? card.meaning : '';
     setFormType(card ? typeOf(card) : (L.TYPES.indexOf(opts.type) !== -1 ? opts.type : 'word'));
@@ -884,7 +886,16 @@
     return dup;
   }
 
-  $('#f-word').addEventListener('input', function () { checkDuplicate(); resetAck(); });
+  $('#f-word').addEventListener('input', function () { checkDuplicate(); resetAck(); updateFormCambridge(); });
+
+  // "Open in Cambridge" under the word in the card form; follows what you type.
+  function updateFormCambridge() {
+    var w = $('#f-word').value.trim();
+    var link = $('#f-cambridge');
+    link.hidden = !w;
+    link.href = w ? L.cambridgeUrl(w) : '#';
+    link.setAttribute('aria-label', 'Open “' + w + '” in the Cambridge Dictionary (new tab)');
+  }
   $('#f-example').addEventListener('input', function () { $('#exampleWarning').hidden = true; resetAck(); });
 
   function resetAck() {
@@ -1124,7 +1135,7 @@
     }
     ul.innerHTML = list.map(function (c) {
       var on = !!(selected && selected[c.id]);
-      return '<li><button type="button" class="card-item' + (selected ? ' selecting' : '') + (on ? ' checked' : '') + '" data-id="' + esc(c.id) + '"' +
+      return '<li class="card-row' + (selected ? '' : ' has-cam') + '"><button type="button" class="card-item' + (selected ? ' selecting' : '') + (on ? ' checked' : '') + '" data-id="' + esc(c.id) + '"' +
           (selected ? ' role="checkbox" aria-checked="' + on + '"' : '') + '>' +
         (selected ? '<span class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '') +
         '<span class="card-item-body">' +
@@ -1137,7 +1148,7 @@
           c.tags.map(function (tag) { return '<span class="badge">' + esc(tag) + '</span>'; }).join('') +
         '</span>' +
         '</span>' +
-      '</button></li>';
+      '</button>' + (selected ? '' : camLinkHtml(c.word)) + '</li>';
     }).join('');
   }
 
@@ -1150,6 +1161,7 @@
     if (e.target.id === 'cardSort') { cardFilter.sort = e.target.value; renderCardList(); }
   });
   $('#view-cards').addEventListener('click', function (e) {
+    if (e.target.closest('.cam-link')) return; // opens Cambridge in a new tab
     var item = e.target.closest('.card-item');
     if (item && selected) {
       var id = item.dataset.id;
@@ -1740,6 +1752,204 @@
       }).join('') + '</ul></div>' : '') +
       '<p class="app-version" id="appVersion">Version ' + APP_VERSION + '</p>';
   }
+
+  /* ---------- Look up ---------- */
+
+  // "Open in Cambridge" link for a word (opens in a new tab)
+  function camLinkHtml(word, cls, text) {
+    return '<a class="cam-link' + (cls ? ' ' + cls : '') + '" href="' + esc(L.cambridgeUrl(word)) + '" target="_blank" rel="noopener"' +
+      ' aria-label="Open “' + esc(word) + '” in the Cambridge Dictionary (new tab)">' + (text || 'Cambridge ↗') + '</a>';
+  }
+
+  // { query, status: 'loading' | 'found' | 'notfound' | 'error', result, pick, addedId }
+  var lookup = null;
+  var lookupSeq = 0;
+
+  /* Pronunciation. The dictionary's own recordings are tried first, but many of its sound
+     files are missing (404), so the browser's built-in voice (text-to-speech) reads the word
+     instead: ▶ UK = British voice, ▶ US = American voice. */
+  var ACCENTS = { UK: 'en-GB', US: 'en-US' };
+  var recordingsBroken = false; // after one failed recording, go straight to the built-in voice
+
+  function canSpeak() {
+    return !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+  }
+
+  function speakWord(word, lang) {
+    if (!canSpeak()) { toast('This browser can’t play sounds'); return; }
+    var synth = window.speechSynthesis;
+    var u = new window.SpeechSynthesisUtterance(word);
+    u.lang = lang;
+    u.rate = 0.9;
+    var want = lang.toLowerCase();
+    var voice = (synth.getVoices() || []).filter(function (v) {
+      return String(v.lang || '').replace('_', '-').toLowerCase() === want;
+    })[0];
+    if (voice) u.voice = voice;
+    synth.cancel();
+    synth.speak(u);
+  }
+
+  // The ▶ buttons to show: UK and US (built-in voice), or whatever recordings exist when it can't speak.
+  function soundButtons(r) {
+    var labels = canSpeak() ? ['UK', 'US'] : r.audio.map(function (a) { return a.label; });
+    return labels.filter(function (l, i) { return labels.indexOf(l) === i; });
+  }
+
+  function playSound(label) {
+    var r = lookup && lookup.result;
+    if (!r) return;
+    var word = r.word || lookup.query;
+    var lang = ACCENTS[label] || 'en-GB';
+    var clip = r.audio.filter(function (a) { return a.label === label; })[0];
+    var fallback = function () {
+      if (canSpeak()) speakWord(word, lang);
+      else toast('Could not play the sound');
+    };
+    if (!clip || recordingsBroken || typeof window.Audio !== 'function') return fallback();
+    try {
+      var p = new window.Audio(clip.url).play();
+      if (p && p.catch) p.catch(function () { recordingsBroken = true; fallback(); });
+    } catch (err) { recordingsBroken = true; fallback(); }
+  }
+
+  function doLookup(raw) {
+    var q = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!q) { $('#lookupInput').focus(); return; }
+    var seq = ++lookupSeq;
+    lookup = { query: q, status: 'loading', result: null, pick: 0, addedId: null };
+    renderLookup();
+    if (typeof window.fetch !== 'function') { lookup.status = 'error'; return renderLookup(); }
+    window.fetch(L.dictionaryUrl(q)).then(function (res) {
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (data) {
+      if (seq !== lookupSeq) return; // a newer search has started
+      var result = data && L.parseDictionary(data);
+      lookup.status = result ? 'found' : 'notfound';
+      lookup.result = result;
+      if (currentView === 'lookup') renderLookup();
+    }).catch(function () {
+      if (seq !== lookupSeq) return;
+      lookup.status = 'error';
+      if (currentView === 'lookup') renderLookup();
+    });
+  }
+
+  function lookupCardWord() {
+    return (lookup.result && lookup.result.word) || lookup.query;
+  }
+
+  // "definition. e.g. example" for the meaning chosen on the page
+  function lookupCardMeaning() {
+    var m = lookup.result.meanings[lookup.pick] || lookup.result.meanings[0];
+    return L.lookupMeaning(m);
+  }
+
+  function renderLookup() {
+    var view = $('#view-lookup');
+    var input = $('#lookupInput');
+    var typing = input && document.activeElement === input;
+    var current = input ? input.value : (lookup ? lookup.query : '');
+    view.innerHTML =
+      '<div class="panel">' +
+        '<h2>Look up</h2>' +
+        '<form class="lookup-form" id="lookupForm" role="search">' +
+          '<input id="lookupInput" type="search" aria-label="English word to look up" placeholder="Type an English word" value="' + esc(current) + '"' +
+            ' autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">' +
+          '<button type="submit" class="btn primary">Look up</button>' +
+        '</form>' +
+        '<p class="muted small">Definitions from the free Dictionary API (needs internet).</p>' +
+      '</div>' +
+      '<div id="lookupResult" aria-live="polite">' + lookupResultHtml() + '</div>';
+    if (typing || !lookup) $('#lookupInput').focus({ preventScroll: true });
+  }
+
+  function lookupResultHtml() {
+    if (!lookup) return '';
+    var q = lookup.query;
+    if (lookup.status === 'loading') return '<div class="panel"><p class="muted" id="lookupLoading">Looking up “' + esc(q) + '”…</p></div>';
+    if (lookup.status === 'notfound' || lookup.status === 'error') {
+      return '<div class="panel" id="lookupNotFound">' +
+        '<p><b>' + (lookup.status === 'notfound' ? 'Word not found. Try Cambridge' : 'Couldn’t reach the dictionary. Check your internet, or try Cambridge') + '</b></p>' +
+        '<p class="muted small">You searched for “' + esc(q) + '”.</p>' +
+        camLinkHtml(q, 'inline', 'Open in Cambridge ↗') +
+      '</div>';
+    }
+    var r = lookup.result;
+    var word = lookupCardWord();
+    var added = lookup.addedId && getCard(lookup.addedId);
+    var dup = !added && L.findDuplicate(state.cards, word, null, 'word');
+    var msg = '';
+    if (added) {
+      msg = '<div class="lookup-msg good" id="lookupMsg">Added “' + esc(added.word) + '” to your cards (tag: ' + esc(L.LOOKUP_TAG) + ').' +
+        '<br><button type="button" class="btn small" data-action="lookup-edit" data-id="' + esc(added.id) + '">Edit the card (add your own sentence)</button></div>';
+    } else if (dup) {
+      msg = '<div class="lookup-msg warn" id="lookupMsg">“' + esc(dup.word) + '” is already in your cards' +
+        (dup.tags.length ? ' (' + esc(dup.tags.join(', ')) + ')' : '') + ', so it can’t be added again.' +
+        '<br><button type="button" class="btn small" data-action="lookup-edit" data-id="' + esc(dup.id) + '">Open my card</button></div>';
+    }
+    var canAdd = !added && !dup;
+    return '<div class="panel" id="lookupFound">' +
+      '<div class="lookup-head"><h3 class="lookup-word" id="lookupWord">' + esc(r.word || q) + '</h3>' +
+        (r.phonetic ? '<span class="lookup-phonetic" id="lookupPhonetic">' + esc(r.phonetic) + '</span>' : '') + '</div>' +
+      (soundButtons(r).length ? '<div class="lookup-audio">' + soundButtons(r).map(function (label) {
+        return '<button type="button" class="btn small" data-action="lookup-audio" data-accent="' + esc(label) + '" aria-label="Play pronunciation (' + esc(label) + ')">▶ ' + esc(label) + '</button>';
+      }).join('') + '</div>' : '') +
+      '<ol class="lookup-meanings" id="lookupMeanings">' + r.meanings.map(function (m, i) {
+        return '<li><label' + (canAdd ? '' : ' class="plain"') + '>' +
+          (canAdd ? '<input type="radio" name="lookupPick" value="' + i + '"' + (i === lookup.pick ? ' checked' : '') + '>' : '') +
+          (m.partOfSpeech ? '<span class="badge">' + esc(m.partOfSpeech) + '</span>' : '') +
+          '<span>' + esc(m.definition) + '</span>' +
+          (m.example ? '<span class="lookup-ex">e.g. ' + esc(m.example) + '</span>' : '') +
+        '</label></li>';
+      }).join('') + '</ol>' +
+      (canAdd && r.meanings.length > 1 ? '<p class="muted small">Tap a meaning to choose it for your card.</p>' : '') +
+      (canAdd ? '<p class="lookup-preview" id="lookupPreview">' + esc(word + ' | ' + lookupCardMeaning() + ' | ' + L.LOOKUP_TAG) + '</p>' : '') +
+      '<div class="lookup-actions">' +
+        '<button type="button" class="btn primary" data-action="lookup-add" id="lookupAdd"' + (canAdd ? '' : ' disabled') + '>' +
+          (added ? 'Added ✓' : 'Add to my cards') + '</button>' +
+        camLinkHtml(word, '', 'Open in Cambridge ↗') +
+      '</div>' +
+      msg +
+    '</div>';
+  }
+
+  $('#view-lookup').addEventListener('submit', function (e) {
+    if (e.target.id !== 'lookupForm') return;
+    e.preventDefault();
+    doLookup($('#lookupInput').value);
+  });
+
+  $('#view-lookup').addEventListener('change', function (e) {
+    if (e.target.name !== 'lookupPick' || !lookup || !lookup.result) return;
+    lookup.pick = Number(e.target.value);
+    var p = $('#lookupPreview');
+    if (p) p.textContent = lookupCardWord() + ' | ' + lookupCardMeaning() + ' | ' + L.LOOKUP_TAG;
+  });
+
+  $('#view-lookup').addEventListener('click', function (e) {
+    var a = e.target.closest('[data-action]');
+    if (!a || !lookup) return;
+    var action = a.dataset.action;
+    if (action === 'lookup-audio') {
+      playSound(a.dataset.accent);
+    } else if (action === 'lookup-add') {
+      if (!lookup.result) return;
+      var word = lookupCardWord();
+      if (L.findDuplicate(state.cards, word, null, 'word')) return renderLookup();
+      var card = L.makeCard({ type: 'word', word: word, meaning: lookupCardMeaning(), tags: [L.LOOKUP_TAG] }, today());
+      putCard(card);
+      save();
+      lookup.addedId = card.id;
+      toast('Card added: ' + card.word);
+      renderLookup();
+    } else if (action === 'lookup-edit') {
+      var c = getCard(a.dataset.id);
+      if (c) openCardForm(c);
+    }
+  });
 
   /* ---------- Dialog close buttons ---------- */
 

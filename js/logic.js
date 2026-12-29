@@ -126,6 +126,88 @@
     return null;
   }
 
+  /* ---------- Look up (dictionaryapi.dev) and Cambridge ---------- */
+
+  var DICTIONARY_API = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
+  var LOOKUP_TAG = 'looked up';
+
+  function dictionaryUrl(word) {
+    return DICTIONARY_API + encodeURIComponent(String(word || '').trim().replace(/\s+/g, ' ').toLowerCase());
+  }
+
+  // Cambridge Dictionary page for a word: spaces become "-", notes in brackets are dropped.
+  // "Look After (sb)" -> .../english/look-after
+  function cambridgeUrl(word) {
+    var slug = String(word || '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').trim().toLowerCase().replace(/\s+/g, '-');
+    return 'https://dictionary.cambridge.org/dictionary/english/' + encodeURIComponent(slug);
+  }
+
+  /**
+   * The API answer (an array of entries) -> what the Look up page shows:
+   * { word, phonetic, audio: [{label, url}], meanings: [{partOfSpeech, definition, example}] }
+   * meanings: at most `max` (default 3), the first meaning of each part of speech first
+   * (so "run" shows a verb and a noun, not three verbs), kept in dictionary order.
+   * Returns null when there is nothing to show.
+   */
+  function parseDictionary(data, max) {
+    max = max || 3;
+    var entries = Array.isArray(data) ? data.filter(function (e) { return e && typeof e === 'object'; }) : [];
+    if (!entries.length) return null;
+    var str = function (v) { return typeof v === 'string' ? v.trim() : ''; };
+
+    var blocks = [];
+    entries.forEach(function (e) {
+      (Array.isArray(e.meanings) ? e.meanings : []).forEach(function (m) {
+        var defs = (m && Array.isArray(m.definitions) ? m.definitions : []).filter(function (d) { return d && str(d.definition); });
+        if (defs.length) blocks.push({ pos: str(m.partOfSpeech), defs: defs });
+      });
+    });
+    var picked = [];
+    for (var round = 0; picked.length < max; round++) {
+      var any = false;
+      for (var b = 0; b < blocks.length && picked.length < max; b++) {
+        var d = blocks[b].defs[round];
+        if (!d) continue;
+        any = true;
+        picked.push({ order: b * 1000 + round, partOfSpeech: blocks[b].pos, definition: str(d.definition), example: str(d.example) });
+      }
+      if (!any) break;
+    }
+    picked.sort(function (a, b2) { return a.order - b2.order; });
+    if (!picked.length) return null;
+
+    var phonetic = '';
+    var audio = [];
+    entries.forEach(function (e) {
+      if (!phonetic) phonetic = str(e.phonetic);
+      (Array.isArray(e.phonetics) ? e.phonetics : []).forEach(function (p) {
+        if (!p) return;
+        if (!phonetic) phonetic = str(p.text);
+        var url = str(p.audio);
+        if (!/^https:\/\//.test(url)) return;
+        var m = /-(uk|us|au)\.mp3$/i.exec(url);
+        var label = m ? m[1].toUpperCase() : 'Listen';
+        if (!audio.some(function (a) { return a.label === label; })) audio.push({ label: label, url: url });
+      });
+    });
+    // UK and US first, at most two buttons
+    var rank = { UK: 0, US: 1, AU: 2, Listen: 3 };
+    audio.sort(function (a, b2) { return rank[a.label] - rank[b2.label]; });
+
+    return {
+      word: str(entries[0].word),
+      phonetic: phonetic,
+      audio: audio.slice(0, 2),
+      meanings: picked.map(function (p) { return { partOfSpeech: p.partOfSpeech, definition: p.definition, example: p.example }; })
+    };
+  }
+
+  // A looked-up meaning as a card meaning: "definition. e.g. example"
+  function lookupMeaning(m) {
+    var def = String(m.definition || '').trim().replace(/[\s.]+$/, '');
+    return def + (m.example ? '. e.g. ' + String(m.example).trim() : '');
+  }
+
   /* ---------- Card types ---------- */
 
   function cardType(card) {
@@ -990,6 +1072,11 @@
     USE_IN: USE_IN,
     DEFAULT_NEW_PER_DAY: DEFAULT_NEW_PER_DAY,
     COUNT_CHOICES: COUNT_CHOICES,
+    LOOKUP_TAG: LOOKUP_TAG,
+    dictionaryUrl: dictionaryUrl,
+    cambridgeUrl: cambridgeUrl,
+    parseDictionary: parseDictionary,
+    lookupMeaning: lookupMeaning,
     pickCards: pickCards,
     cardType: cardType,
     parseSynonyms: parseSynonyms,

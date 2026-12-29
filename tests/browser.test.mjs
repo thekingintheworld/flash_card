@@ -166,7 +166,7 @@ async function run() {
     await page.shot('1-home');
 
     console.log('\nNo horizontal scrolling at phone width (390px)');
-    for (const v of ['review', 'cards', 'quiz', 'stats']) {
+    for (const v of ['review', 'cards', 'lookup', 'quiz', 'stats']) {
       await page.eval(`t.click('.tab[data-view="${v}"]')`);
       await sleep(80);
       const w = await page.eval(`return document.documentElement.scrollWidth`);
@@ -888,12 +888,130 @@ async function run() {
     await sleep(100);
     await page.shot('36-stats-version');
     check('version line is not hidden behind the tab bar', await page.eval(`return t.$('#appVersion').getBoundingClientRect().bottom <= t.$('.tabbar, nav').getBoundingClientRect().top`));
-    check('Stats shows the version', await page.eval(`return t.text('#appVersion') === 'Version v1.0.1'`), await page.eval(`return t.text('#appVersion')`));
+    check('Stats shows the version', await page.eval(`return t.text('#appVersion') === 'Version v1.0.2'`), await page.eval(`return t.text('#appVersion')`));
     check('stats: cards per type, no "due"', await page.eval(`return t.text('#typeCounts') === 'Words: 3 · Paraphrases: 2 · Phrases: 3' && !/\\bdue\\b/i.test(t.text('#view-stats'))`),
       await page.eval(`return [t.text('#typeCounts'), t.text('#view-stats')]`));
     await page.eval(`t.click('.tab[data-view="review"]')`);
     const w2 = await page.eval(`return document.documentElement.scrollWidth`);
     check('review home fits in 390px', w2 <= 390, w2);
+
+    console.log('\nLook up a word (dictionary API stubbed, no internet needed)');
+    await page.eval(`
+      window.__fetched = [];
+      window.fetch = async (url) => {
+        window.__fetched.push(url);
+        const w = decodeURIComponent(url.split('/').pop());
+        if (w === 'offline') throw new TypeError('Failed to fetch');
+        if (w === 'zzznotaword') return { ok: false, status: 404, json: async () => ({ title: 'No Definitions Found' }) };
+        return { ok: true, status: 200, json: async () => [{
+          word: w,
+          phonetics: [{ text: '/juːˈbɪk.wɪ.təs/', audio: 'https://api.dictionaryapi.dev/media/pronunciations/en/' + w + '-us.mp3' },
+                      { audio: 'https://api.dictionaryapi.dev/media/pronunciations/en/' + w + '-uk.mp3' }],
+          meanings: [
+            { partOfSpeech: 'adjective', definitions: [
+              { definition: 'Being everywhere at once.', example: 'Mobile phones are ubiquitous.' },
+              { definition: 'Seeming to be everywhere.' },
+              { definition: 'Very common.', example: 'Coffee shops are ubiquitous here.' },
+              { definition: 'A fourth meaning that is not shown.' }] }]
+        }] };
+      };
+      window.__played = [];
+      window.__recordingsWork = true;
+      window.Audio = function (src) { this.play = () => { window.__played.push(src); return window.__recordingsWork ? Promise.resolve() : Promise.reject(new Error('404')); }; };
+      window.__spoken = [];
+      window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+        getVoices: () => [{ lang: 'en-GB', name: 'British' }, { lang: 'en_US', name: 'American' }],
+        cancel() {}, speak(u) { window.__spoken.push([u.text, u.lang, u.voice && u.voice.name]); } } });`);
+    await page.eval(`t.click('.tab[data-view="lookup"]')`);
+    check('Look up tab: search box, focused', await page.eval(`return !!t.$('#lookupInput') && document.activeElement === t.$('#lookupInput')`));
+    await page.eval(`t.$('#lookupInput').value = '  Ubiquitous '; t.submit('#lookupForm')`);
+    check('result shows the word, pronunciation and audio buttons', await page.waitFor(`t.$('#lookupFound')`) && await page.eval(`return t.text('#lookupWord') === 'ubiquitous' &&
+      t.text('#lookupPhonetic') === '/juːˈbɪk.wɪ.təs/' && [...document.querySelectorAll('[data-action="lookup-audio"]')].map(b => b.textContent).join() === '▶ UK,▶ US'`),
+      await page.eval(`return t.text('#lookupResult')`));
+    check('asks the free Dictionary API for the word', await page.eval(`return window.__fetched.slice(-1)[0] === 'https://api.dictionaryapi.dev/api/v2/entries/en/ubiquitous'`));
+    check('only the first 3 meanings, with examples', await page.eval(`return document.querySelectorAll('#lookupMeanings li').length === 3 &&
+      t.text('#lookupMeanings').includes('e.g. Mobile phones are ubiquitous.') && !t.text('#lookupMeanings').includes('fourth')`));
+    check('card preview: word | meaning. e.g. example | looked up', await page.eval(`return t.text('#lookupPreview') === 'ubiquitous | Being everywhere at once. e.g. Mobile phones are ubiquitous. | looked up'`),
+      await page.eval(`return t.text('#lookupPreview')`));
+    check('"Open in Cambridge" link, new tab', await page.eval(`const a = t.$('#lookupFound .lookup-actions .cam-link');
+      return a.href === 'https://dictionary.cambridge.org/dictionary/english/ubiquitous' && a.target === '_blank' && a.rel === 'noopener'`));
+    await page.eval(`t.click('[data-action="lookup-audio"][data-accent="UK"]')`);
+    await sleep(50);
+    check('▶ UK plays the dictionary recording when it works', await page.eval(`return (window.__played[0] || '').endsWith('ubiquitous-uk.mp3') && window.__spoken.length === 0`));
+    await page.eval(`window.__recordingsWork = false; t.click('[data-action="lookup-audio"][data-accent="US"]')`);
+    await sleep(50);
+    check('recording missing (404): the built-in American voice reads the word', await page.eval(`return JSON.stringify(window.__spoken) === '[["ubiquitous","en-US","American"]]'`),
+      await page.eval(`return window.__spoken`));
+    await page.eval(`t.click('[data-action="lookup-audio"][data-accent="UK"]')`);
+    await sleep(50);
+    check('after that, ▶ UK goes straight to the British voice', await page.eval(`return window.__played.length === 2 && JSON.stringify(window.__spoken[1]) === '["ubiquitous","en-GB","British"]'`),
+      await page.eval(`return [window.__played, window.__spoken]`));
+    await page.eval(`document.querySelectorAll('#lookupMeanings input')[2].click()`);
+    check('choosing another meaning changes the preview', await page.eval(`return t.text('#lookupPreview') === 'ubiquitous | Very common. e.g. Coffee shops are ubiquitous here. | looked up'`));
+    await page.shot('37-lookup');
+    await page.eval(`t.$('#lookupFound .lookup-actions').scrollIntoView({ block: 'center' })`);
+    await sleep(2800); // let the toast fade
+    await page.shot('37b-lookup-actions');
+    const wf = await page.eval(`return document.documentElement.scrollWidth`);
+    check('look up result fits in 390px', wf <= 390, wf);
+    check('result panel is not wider than the screen', await page.eval(`return t.$('#lookupFound').getBoundingClientRect().right <= 390 && t.$('#lookupForm button').getBoundingClientRect().right <= 390`),
+      await page.eval(`return [t.$('#lookupFound').getBoundingClientRect().right, t.$('#lookupForm button').getBoundingClientRect().right]`));
+    const before = await page.eval(`return t.data().cards.length`);
+    await page.eval(`t.click('#lookupAdd')`);
+    check('"Add to my cards" makes the card', await page.eval(`const c = t.data().cards.find(c => c.word === 'ubiquitous');
+      return t.data().cards.length === ${before} + 1 && c && c.type === 'word' && c.meaning === 'Very common. e.g. Coffee shops are ubiquitous here.' &&
+        JSON.stringify(c.tags) === '["looked up"]' && c.box === 1`));
+    check('says it was added; button now "Added"', await page.eval(`return t.text('#lookupMsg').startsWith('Added “ubiquitous” to your cards') && t.$('#lookupAdd').disabled && t.text('#lookupAdd') === 'Added ✓'`));
+    await page.eval(`t.$('#lookupInput').value = 'UBIQUITOUS'; t.submit('#lookupForm')`);
+    await page.waitFor(`t.$('#lookupFound')`);
+    check('looking it up again: says it already exists, cannot add twice', await page.eval(`return t.text('#lookupMsg').includes('“ubiquitous” is already in your cards (looked up)') && t.$('#lookupAdd').disabled && !t.$('#lookupPreview')`),
+      await page.eval(`return t.text('#lookupResult')`));
+    await page.eval(`t.click('#lookupAdd')`);
+    check('no meaning choice once it is in your cards', await page.eval(`return !t.$('#lookupMeanings input')`));
+    check('still only one "ubiquitous"', await page.eval(`return t.data().cards.filter(c => c.word === 'ubiquitous').length === 1`));
+    await page.shot('38-lookup-exists');
+    const existing = await page.eval(`return t.data().cards.find(c => c.type === 'word' && c.word !== 'ubiquitous').word`);
+    await page.eval(`t.$('#lookupInput').value = ${JSON.stringify(existing)}; t.submit('#lookupForm')`);
+    await page.waitFor(`t.$('#lookupFound')`);
+    check('a word already in your cards is flagged', await page.eval(`return t.text('#lookupMsg').includes('is already in your cards')`));
+    await page.eval(`t.click('[data-action="lookup-edit"]')`);
+    check('"Open my card" opens it in the form', await page.waitFor(`t.$('#cardDialog').open && t.$('#f-word').value === ${JSON.stringify(existing)}`));
+    check('the form has an "Open in Cambridge" link too', await page.eval(`return !t.$('#f-cambridge').hidden && t.$('#f-cambridge').href === FlashLogic.cambridgeUrl(${JSON.stringify(existing)})`));
+    await page.eval(`t.$('#cardDialog').close()`);
+    await sleep(50);
+    await page.eval(`t.$('#lookupInput').value = 'zzznotaword'; t.submit('#lookupForm')`);
+    check('not found: "Word not found. Try Cambridge" with the button', await page.waitFor(`t.$('#lookupNotFound')`) && await page.eval(`return t.text('#lookupNotFound').startsWith('Word not found. Try Cambridge') &&
+      t.$('#lookupNotFound .cam-link').href === 'https://dictionary.cambridge.org/dictionary/english/zzznotaword'`));
+    await page.shot('39-lookup-not-found');
+    await page.eval(`t.$('#lookupInput').value = 'offline'; t.submit('#lookupForm')`);
+    check('no internet: says so, Cambridge button still there', await page.waitFor(`t.$('#lookupNotFound')`) && await page.eval(`return t.text('#lookupNotFound').includes('Couldn’t reach the dictionary') && !!t.$('#lookupNotFound .cam-link')`));
+    const wl = await page.eval(`return document.documentElement.scrollWidth`);
+    check('look up page fits in 390px', wl <= 390, wl);
+
+    console.log('\nCambridge button on every card');
+    await page.eval(`t.click('.tab[data-view="cards"]')`);
+    check('each card in the list has a Cambridge link to its word', await page.eval(`const rows = [...document.querySelectorAll('#cardList .card-row')];
+      return rows.length > 0 && rows.every(r => { const a = r.querySelector('.cam-link'); const c = t.data().cards.find(c => c.id === r.querySelector('.card-item').dataset.id);
+        return a && a.target === '_blank' && a.href === FlashLogic.cambridgeUrl(c.word); })`));
+    check('phrase cards link with "-" between words', await page.eval(`const c = t.data().cards.find(c => c.word.includes(' '));
+      const u = c && FlashLogic.cambridgeUrl(c.word); return !c || (u.includes('-') && !u.includes('%20') && !u.includes(' '))`));
+    await page.eval(`document.addEventListener('click', e => { if (e.target.closest('.cam-link')) e.preventDefault(); }, true);
+      t.click('#cardList .cam-link')`);
+    await sleep(100);
+    check('tapping the Cambridge link does not open the edit form', await page.eval(`return !t.$('#cardDialog').open`));
+    await page.eval(`t.click('[data-action="select-mode"]')`);
+    check('no Cambridge links in select mode', await page.eval(`return !t.$('#cardList .cam-link')`));
+    await page.eval(`t.click('[data-action="select-mode"]')`);
+    await page.shot('40-cards-cambridge');
+    const wc = await page.eval(`return document.documentElement.scrollWidth`);
+    check('cards list with Cambridge links fits in 390px', wc <= 390, wc);
+    await page.eval(`t.click('[data-action="add-card"]')`);
+    await page.waitFor(`t.$('#cardDialog').open`);
+    check('new card form: no Cambridge link until a word is typed', await page.eval(`return t.$('#f-cambridge').hidden`));
+    await page.eval(`t.$('#f-word').value = 'look after'; t.$('#f-word').dispatchEvent(new Event('input', { bubbles: true }))`);
+    check('typing a word shows the link (look-after)', await page.eval(`return !t.$('#f-cambridge').hidden && t.$('#f-cambridge').href.endsWith('/english/look-after')`));
+    await page.eval(`t.$('#cardDialog').close()`);
 
     console.log('\nDark mode screenshot');
     await page.eval(`document.documentElement.dataset.theme = 'dark'; t.click('.tab[data-view="stats"]')`);

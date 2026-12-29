@@ -827,3 +827,59 @@ test('settings keep a valid quiz and review count, and fall back otherwise', () 
   assert.equal(bad.quizCount, 5);
   assert.equal(bad.reviewCount, 0);
 });
+
+/* ---------- Look up ---------- */
+
+const RUN = [{
+  word: 'run',
+  phonetics: [
+    { audio: 'https://api.dictionaryapi.dev/media/pronunciations/en/run-au.mp3' },
+    { text: '/ɹʊn/', audio: '' },
+    { text: '/ɹʌn/', audio: 'https://api.dictionaryapi.dev/media/pronunciations/en/run-us.mp3' }
+  ],
+  meanings: [
+    { partOfSpeech: 'verb', definitions: [{ definition: 'To move swiftly.' }] },
+    { partOfSpeech: 'noun', definitions: [
+      { definition: 'Act or instance of running.', example: 'I just got back from my morning run.' },
+      { definition: 'A short trip.', example: 'I need to make a run to the store.' }] },
+    { partOfSpeech: 'adjective', definitions: [{ definition: 'Melted.', example: 'Put some run butter on.' }] }
+  ]
+}];
+
+test('parseDictionary: word, first phonetic, UK/US audio first, 3 meanings across parts of speech', () => {
+  const r = L.parseDictionary(RUN);
+  assert.equal(r.word, 'run');
+  assert.equal(r.phonetic, '/ɹʊn/', 'first phonetic text when the entry has none');
+  assert.deepEqual(r.audio.map(a => a.label), ['US', 'AU'], 'US before AU, empty audio skipped');
+  assert.deepEqual(r.meanings.map(m => m.partOfSpeech), ['verb', 'noun', 'adjective'], 'one per part of speech before a second noun');
+  assert.equal(r.meanings[1].example, 'I just got back from my morning run.');
+  assert.equal(r.meanings[0].example, '');
+  assert.equal(L.parseDictionary(RUN, 2).meanings.length, 2);
+});
+
+test('parseDictionary: one part of speech fills up to 3; nothing usable = null', () => {
+  const one = [{ word: 'resilient', phonetic: '/rɪˈzɪl.jənt/', meanings: [{ partOfSpeech: 'adjective', definitions: [
+    { definition: 'a' }, { definition: 'b' }, { definition: 'c' }, { definition: 'd' }] }] }];
+  const r = L.parseDictionary(one);
+  assert.deepEqual(r.meanings.map(m => m.definition), ['a', 'b', 'c']);
+  assert.equal(r.phonetic, '/rɪˈzɪl.jənt/');
+  assert.deepEqual(r.audio, []);
+  assert.equal(L.parseDictionary({ title: 'No Definitions Found' }), null);
+  assert.equal(L.parseDictionary([]), null);
+  assert.equal(L.parseDictionary([{ word: 'x', meanings: [] }]), null);
+  assert.equal(L.parseDictionary(null), null);
+});
+
+test('lookupMeaning: "meaning. e.g. example"', () => {
+  assert.equal(L.lookupMeaning({ definition: 'Act or instance of running.', example: 'I got back from my run.' }),
+    'Act or instance of running. e.g. I got back from my run.');
+  assert.equal(L.lookupMeaning({ definition: 'Melted.', example: '' }), 'Melted');
+});
+
+test('cambridgeUrl: spaces become "-", lower case, bracket notes dropped', () => {
+  const base = 'https://dictionary.cambridge.org/dictionary/english/';
+  assert.equal(L.cambridgeUrl('resilient'), base + 'resilient');
+  assert.equal(L.cambridgeUrl('  Look  After (sb) '), base + 'look-after');
+  assert.equal(L.cambridgeUrl('a wide range of'), base + 'a-wide-range-of');
+  assert.equal(L.dictionaryUrl(' Look  Up '), 'https://api.dictionaryapi.dev/api/v2/entries/en/look%20up');
+});

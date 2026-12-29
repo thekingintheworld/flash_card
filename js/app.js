@@ -5,7 +5,7 @@
   var L = window.FlashLogic;
   // Shown at the bottom of the Stats tab. Change it with each update, together with
   // the ?v= numbers in index.html and CACHE in sw.js (a test checks they match).
-  var APP_VERSION = 'v1.0.3';
+  var APP_VERSION = 'v1.0.4';
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
@@ -1053,6 +1053,7 @@
     view.innerHTML =
       '<div class="panel compact" id="dataPanel">' +
         '<h3>Import and backup</h3>' +
+        '<button type="button" class="btn primary block packs-open" data-action="packs" id="packsBtn">Add built-in word lists</button>' +
         '<div class="data-actions">' +
           '<button type="button" class="btn" data-action="bulk">Bulk import</button>' +
           '<button type="button" class="btn" data-action="bulk-file">Import .txt file</button>' +
@@ -1186,6 +1187,7 @@
     if (a.dataset.action === 'delete-selected') deleteSelected();
     if (a.dataset.action === 'add-card') openCardForm(null, { type: cardFilter.type });
     if (a.dataset.action === 'bulk') openBulk();
+    if (a.dataset.action === 'packs') openPacks();
     if (a.dataset.action === 'bulk-file') $('#bulkFile').click();
     if (a.dataset.action === 'export') exportBackup();
     if (a.dataset.action === 'import') $('#backupFile').click();
@@ -1337,6 +1339,91 @@
     toast(msg.join(', ') + '.');
     bulkDialog.close();
     render();
+  });
+
+  /* ---------- Built-in word lists ---------- */
+
+  // js/packs.js (about 140 KB) is only downloaded when the Word lists box is opened.
+  var packsDialog = $('#packsDialog');
+  var packsLoading = null;
+  var packInfoCache = {};
+  var packsMsg = '';
+
+  function loadPacks() {
+    if (window.FLASH_PACKS) return Promise.resolve(window.FLASH_PACKS);
+    if (!packsLoading) {
+      packsLoading = new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'js/packs.js?v=' + APP_VERSION.replace(/^v/, '');
+        s.onload = function () { window.FLASH_PACKS ? resolve(window.FLASH_PACKS) : reject(new Error('empty')); };
+        s.onerror = function () { s.remove(); reject(new Error('load failed')); };
+        document.head.appendChild(s);
+      });
+      packsLoading.catch(function () { packsLoading = null; }); // try again next time
+    }
+    return packsLoading;
+  }
+
+  function openPacks() {
+    packsMsg = '';
+    $('#packsBody').innerHTML = '<p class="muted" id="packsLoading">Loading the word lists…</p>';
+    if (!packsDialog.open) packsDialog.showModal();
+    loadPacks().then(renderPacks, function () {
+      $('#packsBody').innerHTML = '<p class="field-warn" id="packsError">Couldn’t load the word lists. Check your internet and try again.</p>';
+    });
+  }
+
+  function packInfo(p) {
+    return packInfoCache[p.id] || (packInfoCache[p.id] = L.packInfo(p));
+  }
+
+  function renderPacks() {
+    var packs = window.FLASH_PACKS || [];
+    var t = today();
+    var allNew = L.cardsFromPacks(packs, state.cards, t).reduce(function (n, list) { return n + list.length; }, 0);
+    $('#packsBody').innerHTML =
+      (packsMsg ? '<p class="lookup-msg good" id="packsMsg">' + esc(packsMsg) + '</p>' : '') +
+      '<ul class="pack-list" id="packList">' + packs.map(function (p) {
+        var info = packInfo(p);
+        var fresh = L.cardsFromPacks([p], state.cards, t)[0].length;
+        return '<li class="pack" data-pack="' + esc(p.id) + '">' +
+          '<div class="pack-info">' +
+            '<span class="pack-name">' + esc(p.name) + '<span class="badge type-' + p.type + '">' + L.TYPE_NAMES[p.type] + '</span></span>' +
+            '<span class="muted small">' + plural(info.total, 'card') + ' · ' + plural(info.tags.length, 'tag') + ': ' + esc(info.tags.slice(0, 4).join(', ')) + (info.tags.length > 4 ? '…' : '') + '</span>' +
+            (fresh
+              ? '<span class="pack-new">' + fresh + (fresh === info.total ? ' new' : ' new · ' + (info.total - fresh) + ' already in your cards') + '</span>'
+              : '<span class="pack-new done">All in your cards ✓</span>') +
+          '</div>' +
+          (fresh
+            ? '<button type="button" class="btn" data-action="pack-add" data-pack="' + esc(p.id) + '">Add ' + fresh + '</button>'
+            : '<button type="button" class="btn" disabled>Added ✓</button>') +
+        '</li>';
+      }).join('') + '</ul>' +
+      (allNew
+        ? '<button type="button" class="btn primary big block" data-action="packs-add-all" id="packsAddAll">Add all lists (' + plural(allNew, 'new card') + ')</button>'
+        : '<button type="button" class="btn big block" id="packsAddAll" disabled>You have every word in these lists ✓</button>');
+  }
+
+  function addPacks(packs, label) {
+    var made = L.cardsFromPacks(packs, state.cards, today());
+    var n = 0;
+    made.forEach(function (list) { list.forEach(function (c) { state.cards.push(c); n++; }); });
+    if (!n) return renderPacks();
+    save();
+    packsMsg = 'Added ' + plural(n, 'card') + ' from ' + label + '. Find them on the Cards tab, or review them by tag.';
+    render();
+    renderPacks();
+  }
+
+  packsDialog.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-action]');
+    if (!a || !window.FLASH_PACKS) return;
+    if (a.dataset.action === 'pack-add') {
+      var p = window.FLASH_PACKS.filter(function (x) { return x.id === a.dataset.pack; })[0];
+      if (p) addPacks([p], '“' + p.name + '”');
+    } else if (a.dataset.action === 'packs-add-all') {
+      addPacks(window.FLASH_PACKS, 'all the lists');
+    }
   });
 
   /* ---------- Backup export / import ---------- */

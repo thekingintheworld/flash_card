@@ -896,3 +896,47 @@ test('the version is the same in js/app.js, index.html (?v=) and sw.js (cache na
   assert.ok(html.every(v => v === app), `index.html ?v= ${html} vs app ${app}`);
   assert.equal(sw, app, 'sw.js cache name must change with each version, or phones keep the old files');
 });
+
+/* ---------- Built-in word lists ---------- */
+
+test('js/packs.js is up to date with the files in word/', () => {
+  const { spawnSync } = require('node:child_process');
+  const path = require('node:path');
+  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'build-packs.mjs'), '--check'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+test('every built-in list imports with no bad lines', () => {
+  const PACKS = require('../js/packs.js');
+  assert.equal(PACKS.length, 5);
+  for (const p of PACKS) {
+    const r = L.parseBulk(p.text, [], [], TODAY, p.type);
+    assert.equal(r.errors.length, 0, `${p.file}: ${JSON.stringify(r.errors.slice(0, 2))}`);
+    assert.equal(r.headings.length, 0, p.file);
+    assert.ok(r.cards.length >= 140, p.file);
+    assert.ok(r.cards.every(c => c.type === p.type && c.tags.length), p.file);
+  }
+  assert.deepEqual(PACKS.map(p => p.type), ['word', 'word', 'word', 'paraphrase', 'phrase']);
+});
+
+test('cardsFromPacks: only words you do not have, each word once across lists', () => {
+  const PACKS = require('../js/packs.js');
+  const all = L.cardsFromPacks(PACKS, [], TODAY);
+  const flat = all.flat();
+  const keys = flat.map(c => c.type + ':' + c.word.toLowerCase());
+  assert.equal(new Set(keys).size, keys.length, 'no doubles across lists');
+  assert.equal(all[0].length, L.packInfo(PACKS[0]).total, 'first list: everything is new');
+  // A card you already have is skipped, and stays as it is
+  const mine = L.makeCard({ word: 'routine', meaning: 'my own meaning', tags: ['mine'] }, TODAY);
+  mine.box = 4;
+  const again = L.cardsFromPacks([PACKS[0]], [mine], TODAY)[0];
+  assert.equal(again.length, all[0].length - 1);
+  assert.ok(!again.some(c => c.word === 'routine'));
+  assert.equal(mine.meaning, 'my own meaning');
+  assert.equal(mine.box, 4);
+  // Same word as another card type is a different card
+  const para = L.makeCard({ type: 'paraphrase', word: 'routine', meaning: 'a / b' }, TODAY);
+  assert.equal(L.cardsFromPacks([PACKS[0]], [para], TODAY)[0].length, all[0].length);
+  const info = L.packInfo(PACKS[0]);
+  assert.ok(info.tags.includes('daily life'));
+});

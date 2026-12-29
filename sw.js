@@ -3,8 +3,8 @@
 // Offline (or the network takes more than 4 seconds): the saved copy.
 // CACHE holds the app version: a new version throws the old saved copy away.
 // Keep it the same as APP_VERSION in js/app.js and the ?v= numbers in index.html.
-var CACHE = 'ielts-flashcards-v1.0.3';
-var FILES = ['./', 'index.html', 'css/styles.css', 'js/logic.js', 'js/app.js', 'icon.svg', 'manifest.webmanifest'];
+var CACHE = 'ielts-flashcards-v1.0.4';
+var FILES = ['./', 'index.html', 'css/styles.css', 'js/logic.js', 'js/app.js', 'js/packs.js', 'icon.svg', 'manifest.webmanifest'];
 var SLOW_MS = 4000;
 
 // One saved copy per file: "css/styles.css?v=1.0.3" and "css/styles.css" are the same file,

@@ -126,6 +126,25 @@
     return null;
   }
 
+  /* ---------- Built-in word lists (js/packs.js) ---------- */
+
+  // The new cards that adding these lists would make, list by list. Words you already have
+  // (same word and card type) are left out, and a word in two lists is only added once.
+  function cardsFromPacks(packs, cards, today) {
+    var all = (cards || []).slice();
+    return packs.map(function (p) {
+      var made = parseBulk(p.text, all, [], today, p.type).cards;
+      all = all.concat(made);
+      return made;
+    });
+  }
+
+  // How many different cards a list has, and its tags.
+  function packInfo(pack) {
+    var r = parseBulk(pack.text, [], [], '2000-01-01', pack.type);
+    return { total: r.cards.length, tags: allTags(r.cards).map(function (t) { return t.tag; }) };
+  }
+
   /* ---------- Look up (dictionaryapi.dev) and Cambridge ---------- */
 
   var DICTIONARY_API = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
@@ -559,6 +578,14 @@
     var batchTags = parseTags(tags || []);
     var entries = [];
     var byKey = {};
+    // Your cards of this type by word, built once (same match as findDuplicate, much faster
+    // for long lists such as the built-in word lists).
+    var known = Object.create(null);
+    (existing || []).forEach(function (c) {
+      if (cardType(c) !== type) return;
+      var k = normalize(c.word);
+      if (k && !(k in known)) known[k] = c;
+    });
 
     String(text || '').split(/\r?\n/).forEach(function (line, i) {
       var raw = line.trim();
@@ -620,7 +647,7 @@
     });
 
     entries.forEach(function (e) {
-      var prev = findDuplicate(existing || [], e.word, null, type);
+      var prev = known[normalize(e.word)] || null;
       if (!prev) {
         result.cards.push(makeCard(e, today));
         return;
@@ -1073,6 +1100,8 @@
     DEFAULT_NEW_PER_DAY: DEFAULT_NEW_PER_DAY,
     COUNT_CHOICES: COUNT_CHOICES,
     LOOKUP_TAG: LOOKUP_TAG,
+    cardsFromPacks: cardsFromPacks,
+    packInfo: packInfo,
     dictionaryUrl: dictionaryUrl,
     cambridgeUrl: cambridgeUrl,
     parseDictionary: parseDictionary,

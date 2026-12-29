@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=1.0.3">
+  <link rel="stylesheet" href="css/styles.css?v=1.0.4">
   <script>
     // Apply the saved theme before the page paints, to avoid a flash.
     (function () {
@@ -182,6 +182,17 @@ adapt (to) | change to fit | week 1</pre>
   </dialog>
 
   <!-- Restore a backup -->
+  <dialog id="packsDialog" class="sheet pad" aria-labelledby="packsTitle">
+    <div class="sheet-head">
+      <h2 id="packsTitle">Word lists</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p class="muted small">Ready-made IELTS lists, built into the app. Adding a list only adds the words you don't have yet: your cards stay as they are (box, sentence, Khmer).</p>
+    <div id="packsBody" aria-live="polite"></div>
+  </dialog>
+
   <dialog id="restoreDialog" class="sheet small" aria-labelledby="restoreTitle">
     <div class="sheet-head">
       <h2 id="restoreTitle">Import backup</h2>
@@ -201,7 +212,7 @@ adapt (to) | change to fit | week 1</pre>
   <input type="file" id="bulkFile" accept=".txt,text/plain" hidden>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/logic.js?v=1.0.3"></script>
-  <script src="js/app.js?v=1.0.3"></script>
+  <script src="js/logic.js?v=1.0.4"></script>
+  <script src="js/app.js?v=1.0.4"></script>
 </body>
 </html>

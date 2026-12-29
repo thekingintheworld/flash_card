@@ -1,0 +1,400 @@
+journalist | a person who writes news. e.g. The journalist interviewed people who lost their homes in the flood. | media
+headline | the title of a news story. e.g. The headline said that petrol prices would rise next month. | media
+broadcast | send out a programme on TV or radio. e.g. The football final was broadcast live in over 100 countries. | media
+coverage | how much news reports a topic. e.g. The election received huge media coverage around the world. | media
+mainstream media | large, popular news companies. e.g. Many young people trust social media more than the mainstream media. | media
+fake news | false information presented as news. e.g. Fake news spread quickly on Facebook during the crisis. | media
+misleading | giving the wrong idea. e.g. The advert was misleading because the real price was much higher. | media
+reliable source | information you can trust. e.g. Always check whether an article comes from a reliable source. | media
+influencer | a person with many online followers who promotes products. e.g. The influencer earned thousands of dollars from one sponsored video. | media
+viral | spreading very quickly online. e.g. His funny video about Khmer New Year went viral overnight. | media
+censorship | stopping certain information from being published. e.g. Some countries use censorship to control what citizens read online. | media
+publicity | attention from the media. e.g. The new café got a lot of publicity after a famous blogger visited. | media
+documentary | a film about real events. e.g. I watched a documentary about plastic pollution in the ocean. | media
+subscriber | someone who pays or signs up for a service. e.g. The channel now has one million subscribers on YouTube. | media
+podcast | a recorded audio programme online. e.g. I listen to an English podcast on the way to university. | media
+press | newspapers and journalists. e.g. The minister refused to answer questions from the press. | media
+commercial | an advertisement on TV or radio. e.g. The commercial for the new phone was shown during the football match. | media
+target audience | the people a product or message is for. e.g. The target audience for this app is university students. | media
+bias | unfairly favouring one side. e.g. Some newspapers show a clear political bias. | media
+sensational | made exciting to attract attention. e.g. Sensational headlines are designed to make people click. | media
+privacy invasion | entering someone's private life without permission. e.g. Photographing celebrities at home is a privacy invasion. | media
+breaking news | news that is happening now. e.g. Breaking news: a strong earthquake has hit the city. | media
+editorial | an article giving the newspaper's opinion. e.g. The editorial criticised the government's new tax plan. | media
+entertainment | things that amuse people. e.g. Netflix has become a major source of entertainment. | media
+information overload | too much information to handle. e.g. Checking the news all day can cause information overload. | media
+offender | a person who commits a crime. e.g. Young offenders should get education, not just punishment. | crime & law
+victim | a person harmed by a crime or accident. e.g. The victims of the scam lost all their savings. | crime & law
+punishment | what is done to someone who breaks the law. e.g. Many people believe punishment should be more severe for drunk drivers. | crime & law
+prison | a building where criminals are kept. e.g. He was sent to prison for five years for fraud. | crime & law
+sentence | the punishment given by a court. e.g. The judge gave him a two-year sentence. | crime & law
+fine | money paid as a punishment. e.g. Drivers who use their phones pay a large fine. | crime & law
+rehabilitation | helping criminals return to normal life. e.g. Rehabilitation programmes teach prisoners useful job skills. | crime & law
+deter | stop someone from doing something by making them afraid. e.g. Speed cameras deter drivers from going too fast. | crime & law
+commit (a crime) | do something illegal. e.g. Most crimes are committed by a small number of people. | crime & law
+illegal | against the law. e.g. It is illegal to drive without a licence. | crime & law
+legal | allowed by law. e.g. Gambling is legal in some countries but not in others. | crime & law
+legislation | laws made by a government. e.g. New legislation protects workers from unfair dismissal. | crime & law
+court | the place where legal cases are judged. e.g. The case will go to court next month. | crime & law
+evidence (legal) | facts used in court. e.g. There was not enough evidence to prove he was guilty. | crime & law
+guilty | having done something wrong. e.g. The jury found him guilty of theft. | crime & law
+innocent | not guilty. e.g. She was innocent, but she spent a month in jail. | crime & law
+theft | stealing. e.g. Phone theft is common in crowded markets. | crime & law
+fraud | cheating people to get money. e.g. Online investment fraud is increasing in Southeast Asia. | crime & law
+scam | a trick to steal money. e.g. He lost $500 in a fake crypto scam. | crime & law
+corruption | dishonest behaviour by people in power. e.g. Corruption slows down economic development. | crime & law
+juvenile | relating to young people. e.g. Juvenile crime has fallen in many cities. | crime & law
+surveillance | watching people closely. e.g. CCTV surveillance has made the city centre safer. | crime & law
+crime rate | the number of crimes in a place. e.g. The crime rate in New Zealand is relatively low. | crime & law
+enforce | make people obey a law. e.g. The police must enforce the helmet law more strictly. | crime & law
+cybercrime | crime using computers or the internet. e.g. Banks spend millions fighting cybercrime every year. | crime & law
+authorities | people or organisations in control. e.g. The authorities closed the road after the accident. | government
+regulation | an official rule. e.g. New regulations require all motorbike riders to wear helmets. | government
+taxpayer | a person who pays tax. e.g. Taxpayers' money should be spent on schools and hospitals. | government
+tax | money paid to the government. e.g. The government raised the tax on cigarettes. | government
+funding | money given for a purpose. e.g. The project received funding from an international organisation. | government
+public services | services provided by the government. e.g. Public services such as healthcare should be free for everyone. | government
+budget deficit | when a government spends more than it earns. e.g. The country has a large budget deficit. | government
+election | when people vote for leaders. e.g. Young people should vote in every election. | government
+democracy | a system where people choose their government. e.g. In a democracy, citizens can criticise their leaders. | government
+minister | a senior member of a government. e.g. The education minister announced a new school programme. | government
+ban | officially forbid. e.g. Some cities have banned plastic bags. | government
+impose | introduce a rule or tax that people must accept. e.g. The government imposed a curfew after the riots. | government
+initiative | a new plan to solve a problem. e.g. The city launched an initiative to plant 10,000 trees. | government
+priority (government) | the most important task for a government. e.g. Improving education should be a government priority. | government
+allocate | give money or resources for a purpose. e.g. More money should be allocated to public transport. | government
+invest in (public) | spend public money to improve something. e.g. The government should invest in renewable energy. | government
+international cooperation | countries working together. e.g. Climate change requires international cooperation. | government
+bureaucracy | slow, complicated official rules. e.g. Bureaucracy makes it hard to start a small business. | government
+reform | change to improve a system. e.g. The education system needs major reform. | government
+campaign | planned activities to reach a goal. e.g. The anti-smoking campaign reduced the number of smokers. | government
+policy maker | a person who creates government plans. e.g. Policy makers should listen to young people. | government
+public opinion | what most people think. e.g. Public opinion is strongly against the new tax. | government
+welfare state | a system where the government supports citizens. e.g. Some European countries have a strong welfare state. | government
+national security | protecting a country. e.g. The government says the new law is necessary for national security. | government
+global issue | a problem affecting the whole world. e.g. Poverty is a global issue that needs global solutions. | government
+upbringing | the way you were raised as a child. e.g. My strict upbringing taught me to work hard. | family & relationships
+sibling | a brother or sister. e.g. I have two siblings, an older sister and a younger brother. | family & relationships
+nuclear family | parents and children only. e.g. Nuclear families are becoming more common in cities. | family & relationships
+extended family | grandparents, uncles, aunts and cousins. e.g. In Cambodia, many people live with their extended family. | family & relationships
+relative | a family member. e.g. All my relatives came to my sister's wedding. | family & relationships
+raise (children) | take care of children until they grow up. e.g. Raising children in a big city is expensive. | family & relationships
+bond | a close connection between people. e.g. There is a strong bond between my grandmother and me. | family & relationships
+generation gap | differences between young and old people. e.g. The generation gap is clear when we talk about technology. | family & relationships
+breadwinner | the person who earns money for the family. e.g. My father was the main breadwinner in our family. | family & relationships
+single parent | a parent raising children alone. e.g. Single parents often need help with childcare. | family & relationships
+childcare | looking after children while parents work. e.g. The cost of childcare is very high in New Zealand. | family & relationships
+discipline (child) | teaching children to obey rules. e.g. Parents have different ideas about how to discipline children. | family & relationships
+spoil | give a child too much. e.g. Some parents spoil their only child with expensive gifts. | family & relationships
+independent (adult) | living without help from parents. e.g. Moving abroad made me much more independent. | family & relationships
+take after | look or behave like a parent. e.g. I take after my mother; we are both very patient. | family & relationships
+grow up | become an adult. e.g. I grew up in a small village in Takeo province. | family & relationships
+bring up | raise a child. e.g. My grandparents brought me up while my parents worked in the city. | family & relationships
+look up to | admire and respect. e.g. I look up to my cousin because he built a new life abroad. | family & relationships
+rely on (family) | need family support. e.g. Many students rely on their parents for money. | family & relationships
+marriage | the relationship between husband and wife. e.g. People are getting married later than before. | family & relationships
+divorce | the legal end of a marriage. e.g. The divorce rate has risen in many countries. | family & relationships
+peer | a person of the same age or level. e.g. Teenagers often care more about their peers' opinions than their parents'. | family & relationships
+trust | believe someone is honest. e.g. Trust is the most important part of any friendship. | family & relationships
+close-knit | with strong relationships. e.g. We are a close-knit family and eat dinner together every night. | family & relationships
+household chores | housework such as cleaning and cooking. e.g. Children should help with household chores. | family & relationships
+cuisine | a style of cooking. e.g. Khmer cuisine uses lots of fresh herbs and fish sauce. | food
+ingredient | one of the foods in a dish. e.g. Lemongrass is a key ingredient in amok. | food
+dish | food prepared as a meal. e.g. Fish amok is Cambodia's most famous dish. | food
+recipe | instructions for cooking a dish. e.g. My grandmother's recipe has never been written down. | food
+processed food | food changed by factories, often unhealthy. e.g. Processed food often contains too much salt and sugar. | food
+organic | grown without chemicals. e.g. Organic vegetables are healthier but more expensive. | food
+vegetarian | not eating meat. e.g. My friend is vegetarian, so we went to an Indian restaurant. | food
+portion | the amount of food for one person. e.g. Fast-food portions have become much bigger. | food
+fast food | quick, cheap restaurant food. e.g. Students eat a lot of fast food because it is cheap and quick. | food
+home-cooked | cooked at home. e.g. Nothing beats a home-cooked meal after a long day. | food
+takeaway | food you buy to eat elsewhere. e.g. We ordered a takeaway pizza while watching the match. | food
+spicy | having a hot taste. e.g. Thai food is usually spicier than Khmer food. | food
+bland | having little flavour. e.g. Hospital food is often bland. | food
+delicious | tasting very good. e.g. The street noodles were cheap but delicious. | food
+appetite | the feeling of wanting to eat. e.g. Stress can make you lose your appetite. | food
+calorie | a unit of energy in food. e.g. A can of soft drink contains a lot of calories. | food
+sugary | containing a lot of sugar. e.g. Sugary drinks are a major cause of obesity. | food
+food security | having enough safe food. e.g. Climate change threatens food security in poor countries. | food
+staple food | the main food people eat. e.g. Rice is the staple food in Cambodia. | food
+diet (habits) | the kind of food a person usually eats. e.g. My diet improved when I started cooking at home. | food
+street food | food sold in the street. e.g. Phnom Penh's street food is famous among tourists. | food
+food waste | food thrown away. e.g. Supermarkets should donate food instead of creating food waste. | food
+expiry date | the last day food is safe to eat. e.g. Always check the expiry date on milk. | food
+grocery | food and household items you buy. e.g. I do my grocery shopping on Sunday mornings. | food
+nutrition | the healthy substances in food. e.g. Good nutrition is essential for growing children. | food
+athlete | a person who plays sport seriously. e.g. Professional athletes train for hours every day. | sport & leisure
+competitive | wanting to win; involving competition. e.g. Football is a very competitive sport. | sport & leisure
+tournament | a sports competition with many matches. e.g. Our university team won the national football tournament. | sport & leisure
+spectator | a person watching an event. e.g. Over 50,000 spectators watched the final. | sport & leisure
+stamina | the ability to keep going for a long time. e.g. Marathon runners need great stamina. | sport & leisure
+work out | exercise. e.g. I work out at the gym three times a week. | sport & leisure
+team spirit | feeling of loyalty within a team. e.g. Our coach built a strong team spirit. | sport & leisure
+outdoor activities | things you do outside. e.g. New Zealand is famous for outdoor activities like hiking. | sport & leisure
+extreme sports | dangerous, exciting sports. e.g. Bungee jumping is one of the most popular extreme sports. | sport & leisure
+hobby | an activity you enjoy in free time. e.g. My hobby is building small web apps. | sport & leisure
+pastime | something done for fun. e.g. Fishing is a popular pastime in rural areas. | sport & leisure
+recreation | activities for enjoyment. e.g. Parks provide space for recreation. | sport & leisure
+professional | done as a paid job. e.g. He became a professional football player at eighteen. | sport & leisure
+amateur | not paid; doing something for fun. e.g. I play football at an amateur level. | sport & leisure
+coach | a person who trains a team. e.g. Our coach made us run every morning. | sport & leisure
+champion | the winner of a competition. e.g. Cambodia's team became champions of the regional games. | sport & leisure
+injury-prone | often getting hurt. e.g. He is injury-prone, so he misses many matches. | sport & leisure
+sponsor | a company that pays to support an event or team. e.g. A phone company is the main sponsor of the tournament. | sport & leisure
+fitness centre | a gym. e.g. The new fitness centre is open 24 hours. | sport & leisure
+relaxation | rest and enjoyment. e.g. Reading is my favourite form of relaxation. | sport & leisure
+couch potato | a lazy person who watches a lot of TV. e.g. I became a couch potato during the holidays. | sport & leisure
+e-sports | competitive video gaming. e.g. E-sports tournaments now offer huge prize money. | sport & leisure
+participate (sport) | take part in a sport. e.g. Schools should encourage every child to participate in sport. | sport & leisure
+physical education | sport lessons at school. e.g. Physical education should be compulsory in every school. | sport & leisure
+hiking | walking long distances in nature. e.g. Hiking in the Cardamom Mountains is a great adventure. | sport & leisure
+experiment | a scientific test. e.g. Scientists did an experiment to test the new vaccine. | science
+hypothesis | an idea that can be tested. e.g. The results supported the scientist's hypothesis. | science
+laboratory | a room for scientific work. e.g. Students do chemistry experiments in the laboratory. | science
+discovery | finding something new. e.g. The discovery of penicillin saved millions of lives. | science
+invention | a new thing that someone creates. e.g. The internet is one of the most important inventions in history. | science
+analyse | examine in detail. e.g. Data scientists analyse huge amounts of information. | science
+conclusion (research) | what you decide after studying evidence. e.g. The researchers reached the conclusion that sleep improves memory. | science
+theory (science) | an explanation based on evidence. e.g. Darwin's theory of evolution changed biology forever. | science
+genetic | relating to genes. e.g. Some diseases are genetic and run in families. | science
+space exploration | travelling to discover space. e.g. Space exploration is extremely expensive. | science
+satellite | an object that orbits the Earth. e.g. Satellites help us predict the weather. | science
+scientific | based on science. e.g. There is no scientific evidence for that claim. | science
+breakthrough (science) | an important new discovery. e.g. The new treatment is a medical breakthrough. | science
+ethical | morally right. e.g. Is it ethical to test products on animals? | science
+clone | an exact copy of a living thing. e.g. Scientists cloned a sheep in 1996. | science
+statistics | numbers that show facts. e.g. The statistics show that crime has fallen. | science
+sample | a small group used for a study. e.g. The study used a sample of 1,000 students. | science
+accurate | correct and exact. e.g. Weather forecasts are more accurate than they used to be. | science
+measure | find the size or amount of something. e.g. Smartwatches measure your heart rate. | science
+observe | watch carefully. e.g. Scientists observed the birds for three years. | science
+phenomenon | something that happens and can be studied. e.g. Climate change is a global phenomenon. | science
+renewable (science) | able to be replaced naturally. e.g. Wind is a renewable source of energy. | science
+technological advance | progress in technology. e.g. Technological advances have made phones much cheaper. | science
+innovation (science) | a new scientific method or tool. e.g. Medical innovation has increased life expectancy. | science
+prove (science) | show something is true with evidence. e.g. The experiment proved that the medicine was safe. | science
+accommodation (housing) | somewhere to live. e.g. Finding cheap student accommodation in Auckland is difficult. | housing & city
+apartment block | a large building with many flats. e.g. New apartment blocks are appearing all over Phnom Penh. | housing & city
+skyscraper | a very tall building. e.g. The city's first skyscraper was completed in 2015. | housing & city
+suburb | an area on the edge of a city. e.g. Many families move to the suburbs for cheaper houses. | housing & city
+city centre | the main central part of a city. e.g. Rent in the city centre is much higher than in the suburbs. | housing & city
+residential area | an area with mainly houses. e.g. Factories should not be built in residential areas. | housing & city
+property | buildings and land. e.g. Property prices have risen sharply in recent years. | housing & city
+mortgage | a loan to buy a house. e.g. It takes most people 25 years to pay off a mortgage. | housing & city
+tenant | a person who rents a home. e.g. Tenants should have the right to keep pets. | housing & city
+housing shortage | not enough homes for people. e.g. Many big cities face a serious housing shortage. | housing & city
+homeless | having no home. e.g. The charity provides meals for homeless people. | housing & city
+overcrowded | with too many people. e.g. Overcrowded buses are uncomfortable in hot weather. | housing & city
+congestion | heavy traffic. e.g. Traffic congestion wastes millions of hours every year. | housing & city
+green space | parks and gardens in a city. e.g. Cities need more green space for people to relax. | housing & city
+modern architecture | new styles of building design. e.g. The airport is an example of modern architecture. | housing & city
+historic building | an old, important building. e.g. Historic buildings should be protected. | housing & city
+renovate | repair and improve a building. e.g. They renovated the old house and turned it into a café. | housing & city
+facilities (city) | places and services for people. e.g. The new town has good facilities, including a hospital. | housing & city
+amenities | useful local services such as shops and parks. e.g. The flat is close to all local amenities. | housing & city
+noise pollution | too much loud noise. e.g. Noise pollution from traffic affects people's sleep. | housing & city
+high-rise | a very tall building. e.g. More people now live in high-rise apartments. | housing & city
+spacious | having a lot of space. e.g. Houses in the countryside are usually more spacious. | housing & city
+cramped | too small. e.g. Five students shared a cramped flat. | housing & city
+utilities | water, electricity and gas services. e.g. The rent does not include utilities. | housing & city
+urban planning | designing how a city grows. e.g. Good urban planning can reduce traffic jams. | housing & city
+bargain | something bought cheaply. e.g. This laptop was a real bargain at half price. | shopping
+discount | a lower price. e.g. Students get a 10% discount at this bookshop. | shopping
+refund | money given back. e.g. I asked for a refund because the shoes were broken. | shopping
+receipt | paper proving you paid. e.g. Keep your receipt in case you need to return the item. | shopping
+brand-new | completely new. e.g. He bought a brand-new motorbike with his first salary. | shopping
+second-hand | used before by someone else. e.g. Buying second-hand books saves money. | shopping
+impulse buying | buying things without planning. e.g. Online ads encourage impulse buying. | shopping
+materialistic | caring too much about money and things. e.g. Some people think young people are too materialistic. | shopping
+luxury | expensive and comfortable. e.g. Luxury watches can cost thousands of dollars. | shopping
+necessity | something you must have. e.g. A phone is a necessity, not a luxury, nowadays. | shopping
+window shopping | looking at shops without buying. e.g. We went window shopping at Aeon Mall. | shopping
+cashless | without using physical money. e.g. Cambodia is becoming a more cashless society. | shopping
+online payment | paying through the internet. e.g. Online payments are fast and convenient. | shopping
+consumerism | the belief that buying more is good. e.g. Consumerism is harmful to the environment. | shopping
+overspend | spend too much money. e.g. People often overspend during holidays. | shopping
+value for money | worth the price. e.g. This restaurant is excellent value for money. | shopping
+afford (shopping) | have enough money to buy. e.g. I can't afford a new laptop this month. | shopping
+customer service | how a business helps customers. e.g. The shop has excellent customer service. | shopping
+deliver (online) | bring goods to your home. e.g. The parcel was delivered the next day. | shopping
+return policy | the rules for returning goods. e.g. The store has a 30-day return policy. | shopping
+purchase (noun) | something you buy. e.g. A house is the biggest purchase most people make. | shopping
+budget (shopping) | the money you plan to spend. e.g. I set a budget of $50 for gifts. | shopping
+price tag | the label showing the price. e.g. The price tag on that jacket was shocking. | shopping
+shopping spree | buying a lot of things at once. e.g. She went on a shopping spree after getting her bonus. | shopping
+counterfeit | fake, copied to deceive. e.g. Counterfeit designer bags are sold in some markets. | shopping
+commuter | a person who travels to work daily. e.g. Thousands of commuters use the bus every morning. | transport
+rush hour | the busy time when people travel to work. e.g. Avoid driving during rush hour. | transport
+traffic jam | many vehicles not moving. e.g. I was stuck in a traffic jam for an hour. | transport
+fuel | petrol, diesel, etc. e.g. Fuel prices affect the cost of everything. | transport
+electric vehicle | a car powered by electricity. e.g. Electric vehicles produce no exhaust fumes. | transport
+road safety | preventing road accidents. e.g. Road safety campaigns encourage helmet use. | transport
+pedestrian | a person walking. e.g. Pedestrians need safe pavements. | transport
+cycle lane | a road area for bicycles. e.g. More cycle lanes would encourage people to cycle. | transport
+fare | the price of a ticket. e.g. Bus fares should be cheaper for students. | transport
+route | the way from one place to another. e.g. This bus route goes past my university. | transport
+vehicle | a car, bus, truck, etc. e.g. The number of vehicles in the city has doubled. | transport
+reliable transport | transport that is on time. e.g. Reliable transport encourages people to leave their cars at home. | transport
+ride-hailing app | an app to book rides, like Grab. e.g. Ride-hailing apps have changed how people travel in Phnom Penh. | transport
+car ownership | how many people own cars. e.g. Car ownership is rising in developing countries. | transport
+accident | a crash or unexpected injury. e.g. The accident happened because the driver was speeding. | transport
+speed limit | the fastest speed allowed. e.g. Drivers must follow the speed limit near schools. | transport
+exhaust fumes | gases from vehicles. e.g. Exhaust fumes make city air dirty. | transport
+long-haul flight | a very long flight. e.g. The long-haul flight to Auckland takes about eleven hours from Singapore. | transport
+domestic flight | a flight inside one country. e.g. Domestic flights are cheaper but less eco-friendly than trains. | transport
+transport network | all the routes and services together. e.g. A good transport network helps the economy grow. | transport
+infrastructure (transport) | roads, bridges and railways. e.g. The government is investing in transport infrastructure. | transport
+self-driving car | a car that drives itself. e.g. Self-driving cars may reduce accidents in the future. | transport
+toll | money paid to use a road. e.g. You must pay a toll on the new expressway. | transport
+commute (noun) | the journey to work. e.g. My daily commute takes forty minutes. | transport
+license / licence | an official permit, e.g. to drive. e.g. You need a driving licence to rent a car. | transport
+exhibition | a public show of art or objects. e.g. The art exhibition attracted thousands of visitors. | art & culture
+gallery | a place to see art. e.g. The national gallery is free on Sundays. | art & culture
+museum | a building with historical objects. e.g. The National Museum in Phnom Penh has ancient Khmer statues. | art & culture
+masterpiece | an excellent work of art. e.g. Angkor Wat is a masterpiece of Khmer architecture. | art & culture
+performance | a show by actors or musicians. e.g. The traditional dance performance was beautiful. | art & culture
+traditional | following old customs. e.g. Apsara dance is a traditional Khmer art form. | art & culture
+contemporary | modern; of the present time. e.g. Contemporary art can be difficult to understand. | art & culture
+preserve | keep something as it is. e.g. We must preserve our traditional music for future generations. | art & culture
+custom | a traditional way of behaving. e.g. It is a custom to remove your shoes before entering a home. | art & culture
+festival | a celebration or series of events. e.g. The Water Festival brings millions of people to Phnom Penh. | art & culture
+creativity | the ability to create new ideas. e.g. Art classes develop children's creativity. | art & culture
+artistic | relating to art; good at art. e.g. My sister is very artistic and loves painting. | art & culture
+cultural exchange | sharing cultures between countries. e.g. Student exchanges encourage cultural exchange. | art & culture
+globalisation | the world becoming more connected. e.g. Globalisation has made Western food popular everywhere. | art & culture
+local culture | the customs of a particular place. e.g. Tourists should respect the local culture. | art & culture
+craft | making things by hand. e.g. Silk weaving is a traditional Cambodian craft. | art & culture
+architecture | the design of buildings. e.g. French colonial architecture can still be seen in Phnom Penh. | art & culture
+literature | books, poems and plays. e.g. Studying literature improves your vocabulary. | art & culture
+fund (the arts) | give money to support the arts. e.g. Should governments fund the arts or spend money on hospitals? | art & culture
+cultural heritage | traditions and places from the past. e.g. UNESCO protects sites of cultural heritage. | art & culture
+monument | a structure built to remember a person or event. e.g. The Independence Monument is in the centre of Phnom Penh. | art & culture
+concert | a live music performance. e.g. We went to a concert on Koh Pich last weekend. | art & culture
+inspire | make someone want to create or do something. e.g. Her story inspired me to start my own business. | art & culture
+entertainment industry | businesses that make films, music, etc. e.g. The entertainment industry employs millions of people. | art & culture
+appreciate (art) | understand and enjoy. e.g. You need time to appreciate classical music. | art & culture
+fluent | able to speak a language easily. e.g. My goal is to become fluent in English. | communication & language
+mother tongue | your first language. e.g. My mother tongue is Khmer. | communication & language
+bilingual | speaking two languages well. e.g. Bilingual children often find it easier to learn a third language. | communication & language
+accent | the way people from a place pronounce words. e.g. New Zealanders have a unique accent. | communication & language
+pronunciation | how words are spoken. e.g. My pronunciation has improved since I started shadowing. | communication & language
+vocabulary | all the words you know. e.g. Reading every day helps you build your vocabulary. | communication & language
+grammar | the rules of a language. e.g. Good grammar makes your writing clearer. | communication & language
+express | show a feeling or idea. e.g. It is hard to express complex ideas in a second language. | communication & language
+misunderstanding | a failure to understand correctly. e.g. The misunderstanding happened because of a translation error. | communication & language
+body language | communicating with your body. e.g. Smiling is positive body language. | communication & language
+face-to-face | in person. e.g. I prefer face-to-face meetings to video calls. | communication & language
+communicate | share information or ideas. e.g. Good leaders communicate clearly with their teams. | communication & language
+interpret | explain the meaning; translate speech. e.g. My cousin interpreted for my parents at the bank. | communication & language
+translate | change words into another language. e.g. Don't translate every word from Khmer; think in English. | communication & language
+dialect | a local form of a language. e.g. People in different provinces speak different dialects. | communication & language
+fluency | speaking smoothly and easily. e.g. Fluency is one of the four speaking criteria. | communication & language
+articulate | able to express ideas clearly. e.g. She is very articulate in meetings. | communication & language
+persuasive | able to make people agree. e.g. A persuasive essay needs strong examples. | communication & language
+eye contact | looking at someone's eyes. e.g. Make eye contact with the examiner when you speak. | communication & language
+informal | relaxed; not official. e.g. Don't use informal words like gonna in an essay. | communication & language
+formal | official and serious. e.g. Use formal language in academic writing. | communication & language
+global language | a language used worldwide. e.g. English has become a global language for business. | communication & language
+language barrier | difficulty from not sharing a language. e.g. The language barrier made it hard to make friends abroad. | communication & language
+paraphrase | say the same idea in different words. e.g. Paraphrase the question in your introduction. | communication & language
+clarify | make something clearer. e.g. Could you clarify what you mean by that? | communication & language
+That's an interesting question. | a phrase to gain thinking time. e.g. That's an interesting question. I've never really thought about it before. | speaking phrases
+Let me think about that for a moment. | a phrase to pause politely. e.g. Let me think about that for a moment... I'd say the main reason is cost. | speaking phrases
+I'd say that... | a softer way to give an opinion. e.g. I'd say that technology has made life easier overall. | speaking phrases
+As far as I'm concerned, | in my opinion. e.g. As far as I'm concerned, education should be free. | speaking phrases
+From my point of view, | in my opinion. e.g. From my point of view, cities are better places for young people. | speaking phrases
+I strongly believe that... | a strong opinion. e.g. I strongly believe that everyone should learn to code. | speaking phrases
+On top of that, | also; in addition. e.g. The job pays well. On top of that, the hours are flexible. | speaking phrases
+Another reason is that... | adding a reason. e.g. Another reason is that public transport is cheaper. | speaking phrases
+Having said that, | however (introducing the other side). e.g. Having said that, living abroad can be lonely. | speaking phrases
+It depends on... | the answer changes with the situation. e.g. It depends on the person's age and interests. | speaking phrases
+For example, / For instance, | giving an example. e.g. For instance, my cousin found a job in Auckland within a month. | speaking phrases
+What I mean is... | explaining again. e.g. What I mean is that people should balance work and rest. | speaking phrases
+I've never really thought about it, but... | honest start for a hard question. e.g. I've never really thought about it, but I guess it's because of money. | speaking phrases
+If I remember correctly, | used when telling a past story. e.g. If I remember correctly, it was about two years ago. | speaking phrases
+The thing is, | introducing the main problem. e.g. The thing is, most students don't have enough time. | speaking phrases
+To be fair, | showing balance. e.g. To be fair, the government has improved the roads. | speaking phrases
+Generally speaking, | in most cases. e.g. Generally speaking, young people are better with technology. | speaking phrases
+I'm not entirely sure, but... | showing uncertainty politely. e.g. I'm not entirely sure, but I think it will change in the future. | speaking phrases
+That's a tough one. | saying a question is difficult. e.g. That's a tough one, but I'd probably choose the city. | speaking phrases
+All in all, | to summarise. e.g. All in all, it was one of the best trips of my life. | speaking phrases
+Looking back, | thinking about the past. e.g. Looking back, it was the best decision I ever made. | speaking phrases
+I was over the moon. | I was extremely happy. e.g. When I got the internship, I was over the moon. | speaking phrases
+It was a piece of cake. | It was very easy. e.g. The first part of the exam was a piece of cake. | speaking phrases
+I couldn't agree more. | I completely agree. e.g. You think education is important? I couldn't agree more. | speaking phrases
+Could you repeat the question, please? | asking politely to hear it again. e.g. Sorry, could you repeat the question, please? | speaking phrases
+highlight | show that something is important. e.g. This example highlights the need for better public transport. | Task 2 academic
+illustrate | show by giving an example. e.g. The case of Singapore illustrates how strict laws can reduce crime. | Task 2 academic
+demonstrate | show clearly. e.g. Research demonstrates that exercise improves memory. | Task 2 academic
+contribute to | help cause something. e.g. Fast food contributes to rising obesity rates. | Task 2 academic
+lead to | cause. e.g. Higher taxes on cigarettes could lead to fewer smokers. | Task 2 academic
+result in | cause. e.g. Poor planning often results in traffic congestion. | Task 2 academic
+tackle | try to solve a problem. e.g. Governments must tackle climate change urgently. | Task 2 academic
+address (a problem) | deal with. e.g. This policy fails to address the real causes of poverty. | Task 2 academic
+alleviate | make a problem less serious. e.g. Building more homes would alleviate the housing shortage. | Task 2 academic
+exacerbate | make a problem worse. e.g. Building more roads may exacerbate traffic problems. | Task 2 academic
+undermine | weaken gradually. e.g. Fake news undermines trust in the media. | Task 2 academic
+foster | encourage something to develop. e.g. Group projects foster teamwork. | Task 2 academic
+enhance | improve the quality of. e.g. Travelling abroad can enhance your understanding of other cultures. | Task 2 academic
+hinder | make something difficult; slow down. e.g. A lack of funding hinders scientific research. | Task 2 academic
+facilitate | make something easier. e.g. The internet facilitates communication between countries. | Task 2 academic
+acknowledge | accept that something is true. e.g. It must be acknowledged that technology has some negative effects. | Task 2 academic
+advocate | publicly support an idea. e.g. Many experts advocate free public transport. | Task 2 academic
+oppose | disagree with and try to stop. e.g. Local residents opposed the plan to build a factory. | Task 2 academic
+outweigh (Task 2) | be greater than. e.g. In my view, the advantages clearly outweigh the disadvantages. | Task 2 academic
+a growing number of | more and more. e.g. A growing number of young people are working from home. | Task 2 academic
+play a vital role in | be very important for. e.g. Teachers play a vital role in children's development. | Task 2 academic
+it could be argued that | some people might say. e.g. It could be argued that university should be free for everyone. | Task 2 academic
+there is no doubt that | it is certain that. e.g. There is no doubt that smartphones have changed our lives. | Task 2 academic
+long-term | over a long time. e.g. The long-term effects of social media are still unknown. | Task 2 academic
+short-term | over a short time. e.g. Tax cuts may bring short-term benefits but long-term problems. | Task 2 academic
+appearance (looks) | how someone looks. e.g. She cares a lot about her appearance. | describing people
+slim | thin in an attractive way. e.g. He is tall and slim. | describing people
+well-built | strong with a big body. e.g. The security guard was well-built. | describing people
+middle-aged | about 40 to 60 years old. e.g. A middle-aged man asked me for directions. | describing people
+in his/her twenties | aged 20 to 29. e.g. My cousin is in his late twenties. | describing people
+good-looking | attractive. e.g. The actor is very good-looking. | describing people
+easy-going | relaxed and calm. e.g. My best friend is easy-going and never gets angry. | describing people
+hard-working | working with effort. e.g. Cambodian farmers are extremely hard-working. | describing people
+reliable (person) | someone you can trust. e.g. He is reliable and always finishes his work on time. | describing people
+determined | not giving up. e.g. She was determined to pass IELTS on her first try. | describing people
+self-confident | believing in yourself. e.g. Self-confident people often make good leaders. | describing people
+shy | nervous with new people. e.g. I was shy as a child, but now I enjoy meeting people. | describing people
+talkative | liking to talk a lot. e.g. My younger brother is very talkative. | describing people
+open-minded | willing to accept new ideas. e.g. Living abroad makes people more open-minded. | describing people
+down-to-earth | practical and friendly; not proud. e.g. Even though he is rich, he is very down-to-earth. | describing people
+reserved | quiet; not showing feelings. e.g. My father is reserved but very kind. | describing people
+charismatic | attractive and influential personality. e.g. The CEO is a charismatic speaker. | describing people
+supportive | helping and encouraging. e.g. My family is very supportive of my plans. | describing people
+competitive (person) | wanting to win. e.g. He is very competitive, even in board games. | describing people
+organised | planning things well. e.g. She is very organised and always uses a to-do list. | describing people
+lazy | not wanting to work. e.g. I felt lazy after the holiday, but I still studied. | describing people
+moody | changing feelings often. e.g. Teenagers can be moody. | describing people
+resourceful | good at finding ways to solve problems. e.g. Entrepreneurs need to be resourceful. | describing people
+humorous | funny. e.g. My teacher is strict but humorous. | describing people
+role model (person) | a person you admire and copy. e.g. My grandfather is my role model because he never gave up. | describing people
+thrilled | very happy and excited. e.g. I was thrilled when I passed my driving test. | feelings
+delighted | very pleased. e.g. We were delighted with the results of our project. | feelings
+relieved | happy because a worry has ended. e.g. I was relieved when the exam was finally over. | feelings
+overwhelmed | feeling there is too much to deal with. e.g. I felt overwhelmed by all my assignments. | feelings
+stressed out | very worried and tense. e.g. Students get stressed out before final exams. | feelings
+devastated | extremely sad or shocked. e.g. He was devastated when his business failed. | feelings
+furious | extremely angry. e.g. The customer was furious about the late delivery. | feelings
+ashamed | feeling bad about something you did. e.g. I was ashamed of my rude behaviour. | feelings
+lonely | sad because you are alone. e.g. International students sometimes feel lonely at first. | feelings
+content | happy and satisfied. e.g. My grandparents are content with their simple life. | feelings
+fed up (with) | bored and annoyed. e.g. I'm fed up with the traffic in this city. | feelings
+nostalgic | missing the past. e.g. Old Khmer songs make me feel nostalgic. | feelings
+motivated (feeling) | wanting to do something. e.g. Good feedback makes me feel motivated to study. | feelings
+inspired | full of new ideas and energy. e.g. I felt inspired after hearing her success story. | feelings
+satisfied | pleased with what happened. e.g. I'm satisfied with my progress this month. | feelings
+uneasy | slightly worried. e.g. I felt uneasy walking home alone at night. | feelings
+amazed | very surprised. e.g. I was amazed by the size of the temple. | feelings
+puzzled | confused. e.g. I was puzzled by the strange question. | feelings
+homesick (feeling) | missing home. e.g. I felt homesick during my first month abroad. | feelings
+calm | peaceful and not worried. e.g. Stay calm during the exam and read every question carefully. | feelings
+determined (feeling) | strongly wanting to succeed. e.g. After my bad score, I felt more determined than ever. | feelings
+hopeful | believing something good will happen. e.g. I'm hopeful that I'll get Band 7 in June. | feelings
+regretful | feeling sorry about something. e.g. He was regretful about wasting his time at university. | feelings
+excited (about) | very happy about something coming. e.g. I'm excited about moving to New Zealand. | feelings
+bored | not interested. e.g. I get bored if I study the same thing every day. | feelings

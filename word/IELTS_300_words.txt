@@ -1,0 +1,300 @@
+routine | the usual things you do every day. e.g. My morning routine starts with coffee and emails. | daily life
+commute | travel to work or school every day. e.g. My commute to ITC takes thirty minutes. | daily life
+punctual | on time. e.g. Try to be punctual for every class. | daily life
+procrastinate | delay doing something you should do. e.g. I often procrastinate when an essay is difficult. | daily life
+exhausted | extremely tired. e.g. I was exhausted after the long project meeting. | daily life
+productive | getting a lot done. e.g. I am most productive in the afternoon. | daily life
+leisure | free time for relaxing. e.g. In my leisure time, I play football. | daily life
+hectic | very busy and fast. e.g. Exam week was hectic. | daily life
+work-life balance | time for both work and personal life. e.g. Many people move to New Zealand for a better work-life balance. | daily life
+chore | a boring job at home. e.g. Washing dishes is my least favourite chore. | daily life
+cope (with) | deal with a difficult situation. e.g. Students must cope with a lot of pressure. | daily life
+priority | the most important thing. e.g. My priority this year is IELTS. | daily life
+habit | something you do regularly. e.g. Reading every day is a good habit. | daily life
+schedule | a plan of times for activities. e.g. My schedule is full on Mondays. | daily life
+sedentary | sitting a lot, not active. e.g. Programmers often have a sedentary lifestyle. | daily life
+socialise | spend time with other people. e.g. I socialise with friends at weekends. | daily life
+convenient | easy and useful for you. e.g. Online shopping is very convenient. | daily life
+affordable | cheap enough to buy. e.g. Street food in Phnom Penh is affordable. | daily life
+crowded | full of people. e.g. The market is crowded on Sundays. | daily life
+neighbourhood | the area where you live. e.g. My neighbourhood has many small cafes. | daily life
+spare time | free time. e.g. I study English in my spare time. | daily life
+oversleep | sleep longer than you planned. e.g. I overslept and missed my first class. | daily life
+errand | a short trip to do a task. e.g. I ran some errands before class. | daily life
+household | all the people living in one home. e.g. Most households in my village own a motorbike. | daily life
+unwind | relax after work. e.g. I unwind by listening to music. | daily life
+colleague | a person you work with. e.g. My colleagues helped me finish the project. | work
+employer | a person or company that pays workers. e.g. My employer offers free training. | work
+employee | a person who works for a company. e.g. The company has 200 employees. | work
+salary | money you earn each month or year. e.g. Software developers often earn a high salary. | work
+promotion | moving to a higher position at work. e.g. She got a promotion after two years. | work
+internship | short work experience for students. e.g. My internship taught me real coding skills. | work
+workload | the amount of work you have. e.g. My workload is heavy before exams. | work
+flexible | able to change easily. e.g. I prefer a job with flexible hours. | work
+remote work | working from home or anywhere. e.g. Remote work is common in the tech industry. | work
+qualification | a degree or certificate. e.g. You need a good qualification to work abroad. | work
+expertise | special skill or knowledge. e.g. He has expertise in cybersecurity. | work
+resign | leave your job by choice. e.g. She resigned to start her own business. | work
+apply (for) | ask formally for a job or place. e.g. I will apply for a job in Auckland. | work
+candidate | a person applying for a job. e.g. The company interviewed ten candidates. | work
+teamwork | working well together. e.g. Good teamwork made our project successful. | work
+profession | a job that needs special training. e.g. Teaching is a respected profession. | work
+overtime | extra hours after normal work time. e.g. Workers are paid extra for overtime. | work
+unemployment | not having a job. e.g. Unemployment rose during the crisis. | work
+job security | knowing you will not lose your job. e.g. Large companies usually offer more job security. | work
+motivated | wanting to work hard. e.g. Good managers keep their staff motivated. | work
+freelance | working for yourself for different clients. e.g. He works as a freelance web designer. | work
+deadline | the latest time to finish something. e.g. The deadline for the report is Friday. | work
+responsibility | a duty to do something. e.g. Managers have a lot of responsibility. | work
+workforce | all the workers in a country or company. e.g. Women make up half of the workforce. | work
+skilled | trained and good at a job. e.g. New Zealand needs skilled IT workers. | work
+invest (in) | put money into something to make a profit. e.g. Many young people invest in stocks. | trading & finance
+profit | money you gain. e.g. I made a small profit on that trade. | trading & finance
+loss | money you lose. e.g. A stop-loss limits your loss. | trading & finance
+risk | the chance of something bad happening. e.g. Every trade carries some risk. | trading & finance
+volatile | changing suddenly and a lot. e.g. Crypto prices are very volatile. | trading & finance
+fluctuate | go up and down. e.g. Exchange rates fluctuate every day. | trading & finance
+surge | a sudden big increase. e.g. Tech stocks surged after the news. | trading & finance
+plunge | a sudden big fall. e.g. The index plunged at the market open. | trading & finance
+discipline | following your rules strictly. e.g. Trading needs discipline more than luck. | trading & finance
+capital | money used to invest or start a business. e.g. You need capital to start a company. | trading & finance
+return | the profit from an investment. e.g. The fund gave a 10% return last year. | trading & finance
+interest rate | the % charged for borrowing money. e.g. Higher interest rates can hurt stock prices. | trading & finance
+inflation | prices rising over time. e.g. Inflation makes daily life more expensive. | trading & finance
+debt | money you owe. e.g. Many students graduate with debt. | trading & finance
+loan | money you borrow. e.g. He took a bank loan to buy a car. | trading & finance
+savings | money you keep for the future. e.g. I keep my savings in a bank account. | trading & finance
+income | money you receive regularly. e.g. Trading is my second source of income. | trading & finance
+expense | money you spend. e.g. Food is my biggest monthly expense. | trading & finance
+asset | something valuable that you own. e.g. Property is a common asset. | trading & finance
+portfolio | all the investments a person owns. e.g. A diverse portfolio reduces risk. | trading & finance
+speculate | trade hoping for a quick profit. e.g. Many people speculate on cryptocurrency. | trading & finance
+currency | the money of a country. e.g. The New Zealand dollar is the local currency. | trading & finance
+stock market | where shares are bought and sold. e.g. The stock market closed higher today. | trading & finance
+financial | about money. e.g. Financial freedom is my long-term goal. | trading & finance
+economy | the system of money and trade in a country. e.g. Tourism is important for Cambodia's economy. | trading & finance
+entrepreneur | a person who starts a business. e.g. My dream is to become an entrepreneur. | business
+start-up | a new small company. e.g. He works at a tech start-up in Phnom Penh. | business
+customer | a person who buys something. e.g. Happy customers come back again. | business
+competitor | a rival company. e.g. Our competitor lowered its prices. | business
+competition | trying to be more successful than others. e.g. Competition between delivery apps is strong. | business
+brand | a company's name and image. e.g. Apple is a famous brand. | business
+launch | start or introduce something new. e.g. The company launched a new app. | business
+expand | grow bigger. e.g. The cafe plans to expand to Siem Reap. | business
+demand | how much people want to buy. e.g. Demand for coffee is growing. | business
+supply | how much is available to buy. e.g. Bad weather reduced the supply of rice. | business
+partnership | working together as business partners. e.g. They formed a partnership with a Thai company. | business
+negotiate | discuss to reach an agreement. e.g. We negotiated a lower price. | business
+innovation | a new idea or method. e.g. Innovation helps small businesses survive. | business
+efficient | working well without waste. e.g. Online payments are fast and efficient. | business
+consumer | a person who buys goods. e.g. Consumers prefer cheap delivery. | business
+advertise | tell people about a product to sell it. e.g. Small shops advertise on Facebook. | business
+retail | selling goods to the public. e.g. She works in retail at a shopping mall. | business
+e-commerce | buying and selling online. e.g. E-commerce has grown quickly in Cambodia. | business
+export | sell goods to another country. e.g. Cambodia exports clothes and rice. | business
+import | buy goods from another country. e.g. Many countries import electronics. | business
+revenue | the total money a company receives. e.g. The company's revenue doubled this year. | business
+profitable | making money. e.g. The online shop became profitable in its first year. | business
+strategy | a plan to reach a goal. e.g. We need a new marketing strategy. | business
+target market | the group of customers you want. e.g. Our target market is university students. | business
+founder | the person who started a company. e.g. The founder started the company at 22. | business
+device | a machine or gadget. e.g. Smartphones are the most common devices. | technology
+software | programs used by a computer. e.g. The software needs an update. | technology
+artificial intelligence | computers that can think like humans. e.g. Artificial intelligence is changing many jobs. | technology
+automation | machines doing work instead of people. e.g. Automation may replace some factory jobs. | technology
+algorithm | a set of steps a computer follows. e.g. Social media algorithms decide what we see. | technology
+data | facts and information. e.g. Companies collect a lot of user data. | technology
+privacy | keeping personal information secret. e.g. Many apps do not protect users' privacy. | technology
+cybersecurity | protecting computers from attacks. e.g. Cybersecurity experts are in high demand. | technology
+digital | using computers or the internet. e.g. Digital payments are popular in Cambodia. | technology
+virtual | existing online, not physically. e.g. We had a virtual meeting on Zoom. | technology
+network | connected computers or people. e.g. The office network is down today. | technology
+upgrade | improve to a newer version. e.g. I need to upgrade my laptop. | technology
+user-friendly | easy to use. e.g. The new app is very user-friendly. | technology
+access | the ability to use or reach something. e.g. Rural areas need better internet access. | technology
+screen time | time spent looking at screens. e.g. Children's screen time has increased. | technology
+addictive | making people want more and more. e.g. Online games can be addictive. | technology
+platform | a website or system for services. e.g. YouTube is a popular learning platform. | technology
+developer | a person who writes software. e.g. I want to work as a developer in New Zealand. | technology
+breakthrough | an important new discovery. e.g. AI has had a major breakthrough. | technology
+obsolete | no longer used; out of date. e.g. Old phones quickly become obsolete. | technology
+innovative | new and creative. e.g. The start-up has an innovative idea. | technology
+cutting-edge | the newest and most advanced. e.g. The lab uses cutting-edge equipment. | technology
+online fraud | cheating people on the internet. e.g. Online fraud is a growing problem. | technology
+connectivity | how well devices connect. e.g. Good connectivity is important for remote work. | technology
+gadget | a small useful machine. e.g. He loves buying new gadgets. | technology
+curriculum | the subjects taught at a school. e.g. Coding should be part of the school curriculum. | education
+tuition fees | money paid for classes. e.g. Tuition fees for international students are high. | education
+scholarship | money given to a student to study. e.g. She won a scholarship to study abroad. | education
+graduate | finish university; or a person who did. e.g. I will graduate from ITC next year. | education
+undergraduate | a student studying for a first degree. e.g. Many undergraduates work part-time. | education
+degree | a university qualification. e.g. He has a degree in computer science. | education
+lecture | a talk given to students. e.g. The lecture was about data structures. | education
+assignment | a task given by a teacher. e.g. I submitted my assignment late. | education
+academic | related to study and universities. e.g. IELTS Academic is for university study. | education
+knowledge | what you know. e.g. Reading increases your knowledge. | education
+research | careful study to find new facts. e.g. Research shows that sleep helps memory. | education
+literacy | the ability to read and write. e.g. Literacy rates have improved in many countries. | education
+vocational | training for a specific job. e.g. Vocational courses teach practical skills. | education
+compulsory | required by law or rules. e.g. Maths is a compulsory subject. | education
+attend | go to a class or event. e.g. I attend lectures every morning. | education
+achieve | succeed in reaching a goal. e.g. I want to achieve Band 7. | education
+motivation | the reason or energy to do something. e.g. My motivation is to live in New Zealand. | education
+critical thinking | judging ideas carefully. e.g. University develops critical thinking. | education
+practical | useful in real situations. e.g. The course is very practical. | education
+theory | ideas that explain something. e.g. We learn the theory first, then practise. | education
+mentor | an experienced person who guides you. e.g. My mentor helped me find an internship. | education
+enrol | officially join a course. e.g. I enrolled in an online course. | education
+memorise | learn something by heart. e.g. Don't just memorise answers; understand them. | education
+evaluate | judge the value of something. e.g. Teachers evaluate students' progress. | education
+academic performance | how well a student does in study. e.g. Sleep affects academic performance. | education
+pollution | dirty air, water or land. e.g. Air pollution is bad in big cities. | environment
+emissions | gases sent into the air. e.g. Cars produce harmful emissions. | environment
+climate change | long-term change in the world's weather. e.g. Climate change affects farmers. | environment
+renewable energy | energy from the sun, wind or water. e.g. New Zealand produces a lot of renewable energy. | environment
+sustainable | able to continue without harming nature. e.g. We need sustainable tourism. | environment
+recycle | use again after processing. e.g. Plastic bottles can be recycled. | environment
+waste | things that are thrown away. e.g. Food waste is a big problem. | environment
+deforestation | cutting down forests. e.g. Deforestation destroys animal habitats. | environment
+conservation | protecting nature. e.g. Conservation projects protect rare birds. | environment
+endangered | at risk of disappearing. e.g. Many species are endangered. | environment
+habitat | the natural home of an animal. e.g. Rivers are the habitat of many fish. | environment
+ecosystem | living things and their environment. e.g. Plastic harms the ocean ecosystem. | environment
+flood | too much water covering land. e.g. Floods damaged the rice fields. | environment
+drought | a long time without rain. e.g. The drought killed many crops. | environment
+fossil fuels | coal, oil and gas. e.g. Burning fossil fuels causes global warming. | environment
+carbon footprint | the CO2 a person or thing produces. e.g. Flying increases your carbon footprint. | environment
+eco-friendly | not harmful to nature. e.g. Bamboo straws are eco-friendly. | environment
+contaminate | make dirty or harmful. e.g. Chemicals contaminated the river. | environment
+natural resources | materials from nature. e.g. Water is a precious natural resource. | environment
+consumption | the amount used. e.g. Energy consumption rises every year. | environment
+biodiversity | the variety of living things. e.g. Rainforests have high biodiversity. | environment
+natural disaster | a flood, storm or earthquake. e.g. Earthquakes are a natural disaster that New Zealand prepares for. | environment
+urbanisation | people moving to cities. e.g. Urbanisation is happening fast in Asia. | environment
+global warming | the Earth getting hotter. e.g. Global warming causes sea levels to rise. | environment
+dispose of | throw away safely. e.g. Dispose of old batteries carefully. | environment
+obesity | being very overweight. e.g. Obesity is linked to junk food. | health
+mental health | the health of your mind. e.g. Students' mental health matters. | health
+stress | worry and pressure. e.g. Exams cause a lot of stress. | health
+anxiety | a feeling of nervous worry. e.g. Public speaking gives me anxiety. | health
+treatment | medical care for an illness. e.g. The treatment was expensive. | health
+prevention | stopping something before it happens. e.g. Prevention is better than cure. | health
+healthcare | medical services. e.g. Good healthcare should be available to everyone. | health
+symptom | a sign of illness. e.g. A fever is a common symptom of flu. | health
+recover (from) | get better after an illness. e.g. I recovered from the flu quickly. | health
+lifestyle | the way you live. e.g. A healthy lifestyle includes exercise. | health
+balanced diet | food with the right mix of nutrients. e.g. A balanced diet includes vegetables. | health
+junk food | unhealthy fast food. e.g. Junk food is cheap but unhealthy. | health
+sleep deprivation | not getting enough sleep. e.g. Sleep deprivation affects memory. | health
+wellbeing | being healthy and happy. e.g. Exercise improves your wellbeing. | health
+life expectancy | how long people usually live. e.g. Life expectancy has increased worldwide. | health
+hygiene | keeping clean to stay healthy. e.g. Good hygiene prevents disease. | health
+injury | damage to the body. e.g. He got an injury playing football. | health
+fitness | being physically strong and healthy. e.g. I go to the gym to improve my fitness. | health
+nutritious | healthy and good for your body. e.g. Fruit is cheap and nutritious. | health
+burnout | extreme tiredness from too much work. e.g. Long hours can lead to burnout. | health
+physical activity | moving your body; exercise. e.g. Children need daily physical activity. | health
+chronic | lasting a long time. e.g. Diabetes is a chronic disease. | health
+consult | ask an expert for advice. e.g. Consult a doctor if the pain continues. | health
+immune system | the body's defence against illness. e.g. Sleep strengthens the immune system. | health
+addiction | being unable to stop doing something. e.g. Phone addiction is common among teenagers. | health
+community | the people living in one area. e.g. The local community built a new school. | society
+generation | people born around the same time. e.g. The younger generation uses TikTok. | society
+tradition | a custom passed down over time. e.g. Khmer New Year is an important tradition. | society
+population | the number of people in a place. e.g. Cambodia has a young population. | society
+poverty | being very poor. e.g. Education helps reduce poverty. | society
+inequality | an unfair difference between groups. e.g. Income inequality is growing. | society
+crime | illegal actions. e.g. Crime is lower in small towns. | society
+policy | a government's plan of action. e.g. The new policy supports small businesses. | society
+citizen | a person who belongs to a country. e.g. Citizens have the right to vote. | society
+the elderly | old people. e.g. The elderly need good healthcare. | society
+diversity | many different kinds of people. e.g. Auckland is known for its cultural diversity. | society
+immigrant | a person who moves to live in a new country. e.g. Many immigrants work in the tech sector. | society
+urban | in a city. e.g. Urban areas have more jobs. | society
+rural | in the countryside. e.g. Rural students have fewer opportunities. | society
+infrastructure | roads, bridges, power and internet. e.g. Good infrastructure attracts investors. | society
+public transport | buses and trains for everyone. e.g. Phnom Penh needs better public transport. | society
+welfare | government help for people in need. e.g. Welfare supports unemployed people. | society
+volunteer | work for free to help others. e.g. I volunteer at a local school. | society
+charity | an organisation that helps people. e.g. She gives money to charity. | society
+discrimination | treating people unfairly. e.g. Discrimination at work is illegal. | society
+social media | apps for sharing things online. e.g. Social media spreads news quickly. | society
+peer pressure | influence from people your age. e.g. Teenagers often face peer pressure. | society
+role model | a person others copy. e.g. Parents are role models for their children. | society
+law enforcement | the police and courts. e.g. Law enforcement should be stricter. | society
+cultural identity | the culture you belong to. e.g. Language is part of cultural identity. | society
+destination | the place you travel to. e.g. New Zealand is a popular destination. | travel & NZ
+tourism | the business of travel for pleasure. e.g. Tourism creates many jobs. | travel & NZ
+accommodation | a place to stay. e.g. Accommodation in big cities is expensive. | travel & NZ
+itinerary | a travel plan. e.g. Our itinerary includes three cities. | travel & NZ
+landscape | the view of an area of land. e.g. New Zealand's landscape is famous worldwide. | travel & NZ
+scenery | beautiful natural views. e.g. The scenery near Kampot is amazing. | travel & NZ
+stunning | extremely beautiful. e.g. The sunset was stunning. | travel & NZ
+picturesque | pretty, like a picture. e.g. Queenstown is a picturesque town. | travel & NZ
+breathtaking | so beautiful it surprises you. e.g. The mountain view was breathtaking. | travel & NZ
+sightseeing | visiting famous places. e.g. We went sightseeing in Wellington. | travel & NZ
+abroad | in another country. e.g. I want to work abroad. | travel & NZ
+visa | permission to enter or stay in a country. e.g. I need a work visa for New Zealand. | travel & NZ
+residence | the right to live in a country. e.g. He applied for permanent residence. | travel & NZ
+migrate | move to another country to live. e.g. Many young people migrate for work. | travel & NZ
+settle (in) | make a new place your home. e.g. It took me months to settle in. | travel & NZ
+cost of living | the money needed for daily life. e.g. The cost of living in New Zealand is high. | travel & NZ
+rent | money paid to live in a home. e.g. Rent in Auckland is very high. | travel & NZ
+landlord | a person who rents out a home. e.g. My landlord fixed the heater. | travel & NZ
+flatmate | a person you share a flat with (NZ/UK word). e.g. My flatmate is from India. | travel & NZ
+heritage | history and culture from the past. e.g. Angkor Wat is part of Cambodia's heritage. | travel & NZ
+indigenous | the original people of a place. e.g. The Maori are the indigenous people of New Zealand. | travel & NZ
+explore | travel to discover a place. e.g. I want to explore the South Island. | travel & NZ
+adventure | an exciting experience. e.g. Bungee jumping is a popular adventure. | travel & NZ
+jet lag | tiredness after a long flight. e.g. I had jet lag for two days. | travel & NZ
+homesick | missing your home. e.g. International students often feel homesick. | travel & NZ
+increase | go up. e.g. Sales increased in March. | Task 1 trends
+decrease | go down. e.g. The number of visitors decreased. | Task 1 trends
+decline | fall slowly. e.g. Car use declined over the period. | Task 1 trends
+fluctuation | a change up and down. e.g. There were small fluctuations in prices. | Task 1 trends
+peak | reach the highest point. e.g. Sales peaked in December. | Task 1 trends
+plateau | stay level after rising. e.g. The figure plateaued at 50%. | Task 1 trends
+remain stable | stay the same. e.g. Prices remained stable until 2020. | Task 1 trends
+steadily | slowly and regularly. e.g. Phone use rose steadily over ten years. | Task 1 trends
+sharply | suddenly and by a lot. e.g. Profits fell sharply in 2020. | Task 1 trends
+gradually | slowly over time. e.g. The number gradually increased. | Task 1 trends
+significantly | by a large amount. e.g. Costs rose significantly. | Task 1 trends
+slightly | by a small amount. e.g. The figure dropped slightly. | Task 1 trends
+double | become two times bigger. e.g. Online sales doubled in five years. | Task 1 trends
+triple | become three times bigger. e.g. The number of users tripled. | Task 1 trends
+overall | in general; the main trend. e.g. Overall, phone use rose in every group. | Task 1 trends
+majority | more than half. e.g. The majority of students used buses. | Task 1 trends
+minority | less than half. e.g. Only a minority owned a car. | Task 1 trends
+respectively | in the same order as mentioned. e.g. The figures were 20% and 30% respectively. | Task 1 trends
+account for | make up a part of a total. e.g. Rent accounted for 40% of the budget. | Task 1 trends
+approximately | about; nearly. e.g. Approximately half of the people agreed. | Task 1 trends
+whereas | but; in comparison. e.g. Men preferred cars, whereas women chose buses. | Task 1 trends
+the lowest point | the bottom of a graph. e.g. Sales reached their lowest point in 2015. | Task 1 trends
+dramatically | very suddenly and by a lot. e.g. Prices rose dramatically in 2022. | Task 1 trends
+a quarter | 25%. e.g. A quarter of the budget went on rent. | Task 1 trends
+in comparison (with) | when compared. e.g. In comparison with 2010, sales were higher. | Task 1 trends
+moreover | also (formal). e.g. The job is well paid. Moreover, it is flexible. | linking & opinion
+furthermore | in addition (formal). e.g. Furthermore, public transport reduces pollution. | linking & opinion
+consequently | as a result. e.g. He missed many classes; consequently, he failed. | linking & opinion
+therefore | so (formal). e.g. Prices rose; therefore, sales fell. | linking & opinion
+although | even though. e.g. Although it was raining, we went out. | linking & opinion
+despite | without being stopped by. e.g. Despite the cost, studying abroad is worth it. | linking & opinion
+in contrast | showing a difference. e.g. In contrast, rural areas grew slowly. | linking & opinion
+similarly | in the same way. e.g. Similarly, online shops are growing. | linking & opinion
+admittedly | I accept that (before a counter-point). e.g. Admittedly, starting a business is risky. | linking & opinion
+firmly believe | strongly think. e.g. I firmly believe that education is essential. | linking & opinion
+outweigh | be more important than. e.g. The benefits outweigh the drawbacks. | linking & opinion
+drawback | a disadvantage. e.g. The main drawback is the high cost. | linking & opinion
+beneficial | helpful; good for. e.g. Exercise is beneficial for students. | linking & opinion
+crucial | extremely important. e.g. Practice is crucial for IELTS success. | linking & opinion
+essential | necessary. e.g. English is essential for working abroad. | linking & opinion
+argue | give reasons for an opinion. e.g. Some people argue that AI is dangerous. | linking & opinion
+perspective | a point of view. e.g. From a business perspective, the idea is profitable. | linking & opinion
+approach | a way of dealing with something. e.g. We need a new approach to traffic. | linking & opinion
+to some extent | partly. e.g. I agree with this view to some extent. | linking & opinion
+it is widely believed | many people think. e.g. It is widely believed that money brings happiness. | linking & opinion
+on the contrary | the opposite is true. e.g. On the contrary, small firms often grow faster. | linking & opinion
+as a result | because of this. e.g. As a result, traffic became worse. | linking & opinion
+in conclusion | to finish an essay. e.g. In conclusion, both views have some merit. | linking & opinion
+inevitable | certain to happen. e.g. Change is inevitable in technology. | linking & opinion
+detrimental | harmful. e.g. Too much screen time is detrimental to health. | linking & opinion

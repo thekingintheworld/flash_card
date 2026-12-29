@@ -100,7 +100,7 @@ If the browser blocks copying, the text appears in a box so you can select it an
 - **Open in Cambridge** opens the word in the [Cambridge Dictionary](https://dictionary.cambridge.org/) in a new tab (spaces become "-", e.g. *look after* → `…/english/look-after`). If the word isn't found, or there's no internet, the page says **Word not found. Try Cambridge** (or that the dictionary couldn't be reached) with the same button.
 - Every card on the **Cards** tab has a **Cambridge ↗** button too (hidden while selecting cards), and so does the add/edit card form, under the word.
 
-**Stats:** total cards, cards known well (Box 5), cards in each box, review streak (days in a row with at least one review; it stays alive until the end of today if you reviewed yesterday), accuracy (first answers in reviews: right ÷ all) and cards of each type. The bottom of the Stats tab shows the app version (e.g. *Version v1.0.3*), so you can tell when the website has the latest update. If you change the app, raise `APP_VERSION` in `js/app.js`, the `?v=` numbers in `index.html` and `CACHE` in `sw.js` together (a test checks that they match). The new cache name makes every phone throw away its old offline copy.
+**Stats:** total cards, cards known well (Box 5), cards in each box, review streak (days in a row with at least one review; it stays alive until the end of today if you reviewed yesterday), accuracy (first answers in reviews: right ÷ all) and cards of each type. The bottom of the Stats tab shows the app version (e.g. *Version v1.0.4*), so you can tell when the website has the latest update. If you change the app, raise `APP_VERSION` in `js/app.js`, the `?v=` numbers in `index.html` and `CACHE` in `sw.js` together (a test checks that they match). The new cache name makes every phone throw away its old offline copy.
 
 **Delete several cards:** on the Cards tab, tap **Select**, tap the cards you want (or **Select all** for every card the current search or tag filter shows), then **Delete**. Changing the filter takes hidden cards out of the selection, so you only delete cards you can see. Press **Done**, **✕** or **Esc** to stop selecting.
 
@@ -131,6 +131,20 @@ For paraphrase and phrase cards the columns are read in order, and you can leave
 
 A card you already have **of the same type** is updated (the same text as a word card and as a phrase card are two different cards). Example, formality and *use in* are replaced only when the line gives them.
 
+**Built-in word lists:** **Cards → Add built-in word lists** opens the lists that come with the app:
+
+| List | Type | Cards |
+|------|------|-------|
+| IELTS 300 words | Word | 300 (12 topic tags, e.g. *daily life*, *education*) |
+| Part 2: general words | Word | 307 (general adjectives / nouns & phrases / verbs) |
+| Part 3: topic words | Word | 398 (16 topic tags) |
+| 150 paraphrases | Paraphrase | 150 |
+| 150 useful phrases | Phrase | 150 |
+
+Each list shows how many of its words you don't have yet. **Add** adds one list; **Add all lists** adds every list in one tap. Only new words are added: a card you already have (same word and card type) is left exactly as it is, with its box, sentence and Khmer, and a word that is in two lists is added once. The lists are downloaded only when you open the box, and they work offline after that.
+
+To change the lists: edit or add the `.txt` files in `word/` (the bulk-import format of their card type), list a new file in `PACKS` at the top of `scripts/build-packs.mjs`, then run `node scripts/build-packs.mjs` to rebuild `js/packs.js`. A test fails if `js/packs.js` is out of date or a list has a line the app can't read.
+
 **Import a .txt file:** a list saved as a text file in the same format (one card per line, in the format of the chosen card type) can be loaded with **Cards → Import .txt file**, or with **Load .txt file** inside Bulk import. The file's lines appear in the box with the same preview, and nothing is added until you press Import.
 
 **Headings and notes in a list are skipped**, so you can keep them in your files: lines starting with `#` or `//`, lines containing `format:` (e.g. `PARAPHRASE CARDS (format: phrase | synonyms | example | tag)`), a row of column names (`phrase | meaning | use in | example | tag`), and lines without `|` that are in capitals (`PHRASE CARDS`) or end with `:` (`Week 3:`). The preview says which lines were skipped. Put each card type in its own file and choose that type before importing.
@@ -157,9 +171,12 @@ index.html            the page
 css/styles.css        styles (light and dark)
 js/logic.js           scheduling, parsing, spelling check, quiz, saving (no DOM, so it's testable)
 js/app.js             the user interface
+js/packs.js           built-in word lists (made from word/ by scripts/build-packs.mjs)
+word/                 the word lists as .txt files
 sw.js                 offline cache (works when served over http/https)
 manifest.webmanifest  "Add to Home Screen" details
 icon.svg              app icon
 tests/                logic, storage and browser tests
 scripts/serve.mjs     small local web server
+scripts/build-packs.mjs  rebuilds js/packs.js from word/
 ```

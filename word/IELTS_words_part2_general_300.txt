@@ -1,0 +1,307 @@
+admit | agree that something is true, often unwillingly. e.g. He finally admitted that he had not prepared for the exam at all. | general verbs
+afford | have enough money for something. e.g. Many students cannot afford to live alone in the city centre. | general verbs
+allow | let someone do something. e.g. My university does not allow students to use phones during exams. | general verbs
+announce | tell people officially. e.g. The company announced that it would open a new office in Auckland. | general verbs
+appreciate | be thankful for something. e.g. I really appreciate my teacher's detailed feedback on my essays. | general verbs
+arrange | plan or organise something. e.g. My cousin arranged a room for me before I arrived in New Zealand. | general verbs
+avoid | stay away from something. e.g. I try to avoid trading during big news events because prices move too fast. | general verbs
+behave | act in a certain way. e.g. Children often behave better when their parents give them clear rules. | general verbs
+borrow | take something and give it back later. e.g. I borrowed my friend's laptop because mine was being repaired. | general verbs
+calculate | find an answer using numbers. e.g. Before every trade, I calculate how much money I could lose. | general verbs
+cancel | decide that a planned event will not happen. e.g. The flight to Siem Reap was cancelled because of the storm. | general verbs
+celebrate | do something enjoyable for a special event. e.g. We celebrated the end of our final exams with a dinner by the river. | general verbs
+complain | say that you are unhappy about something. e.g. Customers complained that the delivery took over two hours. | general verbs
+concentrate | give all your attention to something. e.g. I cannot concentrate on reading when my phone keeps buzzing. | general verbs
+confirm | say that something is definitely true. e.g. Please confirm your booking by replying to this email. | general verbs
+consider | think carefully about something. e.g. I am considering a master's degree after I finish my bachelor's. | general verbs
+contribute | give something to help. e.g. Every member of our team contributed ideas to the project. | general verbs
+convince | make someone believe something. e.g. It took me months to convince my parents that I should study abroad. | general verbs
+criticise | say what is wrong with something. e.g. The new law was criticised for being unfair to small businesses. | general verbs
+damage | harm something. e.g. The flood damaged hundreds of homes in the province. | general verbs
+deal with | take action to solve a problem. e.g. A good manager deals with problems quickly and calmly. | general verbs
+defend | protect against attack or criticism. e.g. She defended her decision to leave her stable job. | general verbs
+deliver | take something to a place. e.g. Grab drivers deliver food all over Phnom Penh until late at night. | general verbs
+depend on | be decided by; need help from. e.g. Whether I can move abroad depends on my IELTS score. | general verbs
+deserve | have earned something. e.g. After studying every day for months, you deserve a good result. | general verbs
+develop | grow or create over time. e.g. Our team developed a mobile app for booking football pitches. | general verbs
+disappear | become impossible to see. e.g. Many small shops have disappeared since online shopping became popular. | general verbs
+discuss | talk about something in detail. e.g. We discussed the project plan with our lecturer for an hour. | general verbs
+encourage | give someone confidence to do something. e.g. My cousin encouraged me to apply for jobs in New Zealand. | general verbs
+ensure | make sure something happens. e.g. Backups ensure that your data is not lost if your laptop breaks. | general verbs
+establish | start an organisation or system. e.g. The company was established in 2015 by two university friends. | general verbs
+estimate | guess a number carefully. e.g. Experts estimate that the city's population will double by 2050. | general verbs
+examine | look at something carefully. e.g. The doctor examined my knee after the football match. | general verbs
+expect | think something will happen. e.g. I expect the exam to be difficult, so I am practising every day. | general verbs
+extend | make longer or bigger. e.g. The library extended its opening hours during exam season. | general verbs
+fail | not succeed. e.g. Many start-ups fail because they run out of money. | general verbs
+figure out | understand or solve something. e.g. It took me two hours to figure out why my code was not working. | general verbs
+focus on | give attention to one thing. e.g. This month I will focus on my writing because it is my weakest skill. | general verbs
+forgive | stop being angry with someone. e.g. She forgave her friend for forgetting her birthday. | general verbs
+gain | get something useful. e.g. Internships help students gain real work experience. | general verbs
+generate | produce or create. e.g. Solar panels can generate electricity for an entire school. | general verbs
+handle | deal with a situation. e.g. He handles stress well, even before big exams. | general verbs
+hesitate | pause before doing something because you are unsure. e.g. Don't hesitate to ask your teacher if you don't understand. | general verbs
+identify | recognise or find. e.g. The first step is to identify your weakest skill. | general verbs
+ignore | pay no attention to. e.g. If you ignore your mistakes, you will keep making them. | general verbs
+imagine | form a picture in your mind. e.g. I can imagine myself working in a tech company in Wellington. | general verbs
+improve | make or become better. e.g. My reading score improved after I started timing myself. | general verbs
+include | have as part of a whole. e.g. The price includes breakfast and free Wi-Fi. | general verbs
+influence | have an effect on someone. e.g. Social media influences what young people buy. | general verbs
+inform | tell someone facts. e.g. Please inform the teacher if you will be absent. | general verbs
+insist | say firmly that something must happen. e.g. My mother insisted that I eat breakfast before the exam. | general verbs
+involve | include as a necessary part. e.g. Running a business involves a lot of risk. | general verbs
+justify | give a good reason for something. e.g. Can you justify spending so much money on a new phone? | general verbs
+maintain | keep in good condition. e.g. It is expensive to maintain an old car. | general verbs
+manage | succeed in doing something difficult; control. e.g. She managed to finish her thesis on time despite her part-time job. | general verbs
+mention | talk about briefly. e.g. The lecturer mentioned that the exam would include a coding task. | general verbs
+obtain | get something, often with effort. e.g. You must obtain a visa before you travel to New Zealand. | general verbs
+occur | happen. e.g. Most traffic accidents occur during rush hour. | general verbs
+offer | say you will give something. e.g. The company offered me an internship after the interview. | general verbs
+operate | work or run (a machine or business). e.g. The café operates from 7 a.m. to 10 p.m. every day. | general verbs
+overcome | succeed in dealing with a problem. e.g. He overcame his fear of public speaking by practising every week. | general verbs
+participate (in) | take part in. e.g. Over 200 students participated in the coding competition. | general verbs
+persuade | make someone agree to do something. e.g. I persuaded my friend to study IELTS with me. | general verbs
+postpone | move to a later time. e.g. The meeting was postponed until next Monday. | general verbs
+predict | say what will happen in the future. e.g. Nobody can predict the stock market with certainty. | general verbs
+prepare | get ready. e.g. I prepare for my sessions by reviewing my flashcards first. | general verbs
+prevent | stop something from happening. e.g. Wearing a helmet can prevent serious head injuries. | general verbs
+produce | make or create. e.g. Cambodia produces a large amount of rice every year. | general verbs
+promote | help something become popular; move up at work. e.g. The tourism board promotes Kampot as a quiet holiday destination. | general verbs
+propose | suggest a plan. e.g. Our team proposed a new app to reduce food waste. | general verbs
+protect | keep safe. e.g. Strong passwords protect your accounts from hackers. | general verbs
+provide | give something that is needed. e.g. The university provides free Wi-Fi for all students. | general verbs
+prove | show that something is true. e.g. My test results prove that daily practice works. | general verbs
+publish | make available to the public. e.g. The article was published in a famous science journal. | general verbs
+purchase | buy (formal). e.g. You can purchase tickets online or at the station. | general verbs
+pursue | try to achieve something over time. e.g. He moved to Auckland to pursue a career in software development. | general verbs
+realise | suddenly understand. e.g. I realised that I had been using the wrong tense for weeks. | general verbs
+recommend | suggest that something is good. e.g. My teacher recommended practising with official IELTS tests. | general verbs
+reduce | make smaller. e.g. Cycling to work reduces both pollution and stress. | general verbs
+refuse | say no to something. e.g. The bank refused to give him a loan. | general verbs
+regret | feel sorry about something you did. e.g. I regret not starting IELTS preparation earlier. | general verbs
+rely on | depend on; trust. e.g. Many families rely on money sent from relatives abroad. | general verbs
+remind | help someone remember. e.g. My phone alarm reminds me to study at 7:30 every evening. | general verbs
+remove | take away. e.g. The app removes cards from your list once you know them well. | general verbs
+replace | put something new in place of something old. e.g. Will robots replace teachers in the future? | general verbs
+represent | speak or act for someone; be a sign of. e.g. She represented our university at the national competition. | general verbs
+require | need. e.g. Most New Zealand universities require an IELTS score of 6.5. | general verbs
+respond (to) | answer or react. e.g. The company responded to complaints within 24 hours. | general verbs
+reveal | show something that was hidden. e.g. The survey revealed that most students sleep less than six hours. | general verbs
+satisfy | give someone what they want or need. e.g. It is hard to satisfy every customer. | general verbs
+seek | try to find (formal). e.g. Many young Cambodians seek better job opportunities abroad. | general verbs
+solve | find an answer to a problem. e.g. Engineers work together to solve complex problems. | general verbs
+struggle | try hard but find it difficult. e.g. I struggled with Part 4 of the listening test. | general verbs
+succeed | achieve what you wanted. e.g. If you practise every day, you will succeed. | general verbs
+suffer (from) | experience pain or a bad situation. e.g. Many office workers suffer from back pain. | general verbs
+suggest | give an idea. e.g. I suggest starting your essay with a clear opinion. | general verbs
+support | help or encourage. e.g. My family supports my plan to move abroad. | general verbs
+survive | continue to live or exist. e.g. Only a few small shops survived the economic crisis. | general verbs
+tend to | usually do something. e.g. Young people tend to spend more time online than older people. | general verbs
+threaten | be a danger to. e.g. Rising sea levels threaten coastal cities. | general verbs
+tolerate | accept something you do not like. e.g. I cannot tolerate loud music when I am studying. | general verbs
+transform | change completely. e.g. Smartphones have transformed the way we communicate. | general verbs
+warn | tell someone about a danger. e.g. The app warns you when a trade is too risky. | general verbs
+set up | start a business or system. e.g. He set up an online clothing shop while he was still at university. | general verbs
+give up | stop trying. e.g. Don't give up on IELTS just because one test went badly. | general verbs
+look forward to | feel happy about something in the future. e.g. I am looking forward to visiting my cousin in New Zealand. | general verbs
+carry on | continue. e.g. Carry on with your daily routine, even when you are tired. | general verbs
+find out | discover information. e.g. I found out my exam results by email this morning. | general verbs
+point out | tell someone about a fact. e.g. My teacher pointed out that I often forget the plural -s. | general verbs
+take part in | join an activity. e.g. I took part in a hackathon last year and our team came second. | general verbs
+come up with | think of an idea. e.g. Our team came up with a great name for the app. | general verbs
+turn down | refuse an offer. e.g. She turned down the job because the salary was too low. | general verbs
+run out of | have none left. e.g. We ran out of time before we could test the whole program. | general verbs
+put off | delay something. e.g. Stop putting off your homework until midnight! | general verbs
+look after | take care of. e.g. My grandmother looked after me when my parents were at work. | general verbs
+get along with | have a good relationship with. e.g. I get along well with everyone in my project team. | general verbs
+ambitious | wanting to be very successful. e.g. He is ambitious and wants to run his own company by thirty. | general adjectives
+appropriate | suitable for a situation. e.g. Jeans are not appropriate for a formal job interview. | general adjectives
+attractive | pleasant to look at; interesting. e.g. New Zealand offers an attractive lifestyle for young professionals. | general adjectives
+available | able to be used or bought. e.g. The new phone will be available in Cambodia next month. | general adjectives
+aware (of) | knowing about something. e.g. Many people are not aware of the risks of online loans. | general adjectives
+basic | simple; the most important part. e.g. You need basic coding skills for this internship. | general adjectives
+brief | short. e.g. The manager gave a brief speech before lunch. | general adjectives
+capable (of) | having the ability to do something. e.g. I know I am capable of reaching Band 7 if I keep practising. | general adjectives
+cheerful | happy and positive. e.g. Our neighbour is always cheerful in the morning. | general adjectives
+comfortable | relaxed; giving physical ease. e.g. I feel more comfortable speaking English with friends than with strangers. | general adjectives
+common | happening often; shared. e.g. Traffic jams are common in Phnom Penh during rush hour. | general adjectives
+complex | having many parts; difficult. e.g. Climate change is a complex problem with no simple solution. | general adjectives
+confident | sure of your ability. e.g. After a month of practice, I felt more confident in speaking tests. | general adjectives
+confused | not able to understand. e.g. I was confused by the difference between FALSE and NOT GIVEN. | general adjectives
+considerate | thinking about other people's feelings. e.g. It is considerate to keep your voice low in the library. | general adjectives
+constant | happening all the time. e.g. The constant noise from the construction site made it hard to sleep. | general adjectives
+creative | good at making new things or ideas. e.g. Designers need to be creative and patient. | general adjectives
+curious | wanting to know or learn. e.g. Children are naturally curious about the world around them. | general adjectives
+current | happening now. e.g. The current price of gold is higher than last year. | general adjectives
+decent | good enough; acceptable. e.g. You can find a decent meal in Phnom Penh for under three dollars. | general adjectives
+desperate | needing something very much. e.g. After the flood, many families were desperate for clean water. | general adjectives
+disappointed | sad because something was not as good as you hoped. e.g. I was disappointed with my first listening score. | general adjectives
+embarrassed | feeling shy or ashamed. e.g. I felt embarrassed when I forgot my words during the presentation. | general adjectives
+enormous | very big. e.g. The new shopping mall is enormous. | general adjectives
+enthusiastic | showing great interest and excitement. e.g. The students were enthusiastic about the new coding club. | general adjectives
+equal | the same in size, number or value. e.g. Men and women should receive equal pay for the same job. | general adjectives
+exact | completely correct. e.g. Copy the exact words from the passage in completion questions. | general adjectives
+extraordinary | very unusual or special. e.g. The view from the top of the mountain was extraordinary. | general adjectives
+familiar (with) | known to you. e.g. I am familiar with Python, but I am still learning JavaScript. | general adjectives
+fascinating | extremely interesting. e.g. The documentary about the ocean was fascinating. | general adjectives
+frequent | happening often. e.g. Frequent breaks help you concentrate during long study sessions. | general adjectives
+frustrated | annoyed because you cannot do something. e.g. I felt frustrated when my code kept crashing. | general adjectives
+generous | happy to give to others. e.g. My uncle is very generous and always pays for dinner. | general adjectives
+genuine | real; sincere. e.g. She showed a genuine interest in helping poor children. | general adjectives
+grateful | thankful. e.g. I am grateful for my cousin's help with my move. | general adjectives
+harmful | causing damage. e.g. Smoking is harmful to both smokers and the people around them. | general adjectives
+honest | telling the truth. e.g. Thank you for being honest about why you missed the session. | general adjectives
+ideal | perfect. e.g. A quiet room with good light is ideal for studying. | general adjectives
+impressive | making people admire it. e.g. Her progress from Band 5 to Band 7 was impressive. | general adjectives
+independent | not needing help from others. e.g. Living abroad teaches young people to be independent. | general adjectives
+intelligent | able to learn and understand quickly. e.g. Dolphins are highly intelligent animals. | general adjectives
+irritating | annoying. e.g. The constant phone notifications are irritating. | general adjectives
+jealous | unhappy because someone has what you want. e.g. He was jealous of his friend's new car. | general adjectives
+likely | probably going to happen. e.g. It is likely to rain this afternoon, so take an umbrella. | general adjectives
+limited | small in amount. e.g. Places on the scholarship programme are limited. | general adjectives
+loyal | always supporting someone or something. e.g. Loyal customers keep returning to the same coffee shop. | general adjectives
+mature | behaving like an adult. e.g. She is very mature for her age. | general adjectives
+necessary | needed. e.g. Is it necessary to have a car in Auckland? | general adjectives
+nervous | worried and a little afraid. e.g. I always feel nervous before speaking tests. | general adjectives
+obvious | easy to see or understand. e.g. The answer seemed obvious, but it was a trap. | general adjectives
+optimistic | expecting good things. e.g. I am optimistic about my chances of getting a job abroad. | general adjectives
+ordinary | normal; not special. e.g. It was just an ordinary day until I got the good news. | general adjectives
+outgoing | friendly and enjoying meeting people. e.g. Outgoing people often do well in sales jobs. | general adjectives
+patient | able to wait calmly. e.g. Learning a language requires you to be patient. | general adjectives
+pessimistic | expecting bad things. e.g. Some economists are pessimistic about next year's growth. | general adjectives
+pleasant | nice; enjoyable. e.g. The weather in December is pleasant in Cambodia. | general adjectives
+polite | showing good manners. e.g. It is polite to thank the examiner at the end of the test. | general adjectives
+popular | liked by many people. e.g. Bubble tea is extremely popular among students. | general adjectives
+positive | good; hopeful. e.g. Exercise has a positive effect on mental health. | general adjectives
+potential | possible in the future. e.g. Investors want to know the potential risks before they invest. | general adjectives
+powerful | having great strength or influence. e.g. Social media companies have become extremely powerful. | general adjectives
+previous | coming before. e.g. My score was higher than in the previous test. | general adjectives
+private | for one person or group only. e.g. Private universities usually charge higher fees. | general adjectives
+proud (of) | pleased about something you did. e.g. I am proud of my 16-day study streak. | general adjectives
+rare | not happening often. e.g. Snow is rare in most parts of Asia. | general adjectives
+realistic | sensible and possible. e.g. Set realistic goals, such as ten new words a day. | general adjectives
+reasonable | fair and sensible; not too expensive. e.g. The rent for this flat is reasonable. | general adjectives
+relevant | connected to the topic. e.g. Only include examples that are relevant to the question. | general adjectives
+remarkable | unusual and worth noticing. e.g. The city has made remarkable progress in reducing traffic. | general adjectives
+responsible (for) | having a duty to deal with something. e.g. I was responsible for the database in our team project. | general adjectives
+rude | not polite. e.g. It is rude to look at your phone while someone is talking to you. | general adjectives
+secure | safe; not likely to change. e.g. Government jobs are usually secure but not very well paid. | general adjectives
+selfish | thinking only about yourself. e.g. It is selfish to play loud music late at night. | general adjectives
+sensible | reasonable and practical. e.g. It is sensible to save some money every month. | general adjectives
+sensitive | easily upset; easily affected. e.g. Some people are sensitive to criticism. | general adjectives
+serious | important; not joking. e.g. Pollution is a serious problem in many large cities. | general adjectives
+severe | very bad or serious. e.g. The storm caused severe damage to the coast. | general adjectives
+similar (to) | almost the same. e.g. My opinion is similar to yours. | general adjectives
+sociable | enjoying being with people. e.g. He is very sociable and has friends everywhere. | general adjectives
+specific | clearly defined; exact. e.g. Give a specific example to support each main idea. | general adjectives
+strict | demanding that rules are obeyed. e.g. My teacher is strict, but it helps me improve. | general adjectives
+stubborn | refusing to change your mind. e.g. He is too stubborn to admit he was wrong. | general adjectives
+suitable (for) | right for a purpose. e.g. This apartment is suitable for a small family. | general adjectives
+temporary | lasting a short time. e.g. He found a temporary job during the summer holiday. | general adjectives
+thoughtful | kind; thinking carefully. e.g. It was thoughtful of you to bring me coffee. | general adjectives
+tiny | very small. e.g. The hotel room was tiny but very clean. | general adjectives
+typical | usual; normal for a type. e.g. Rice is part of a typical Cambodian meal. | general adjectives
+unique | the only one of its kind. e.g. Angkor Wat is a unique place in the world. | general adjectives
+unusual | not common. e.g. It is unusual for him to arrive late. | general adjectives
+upset | unhappy or worried. e.g. She was upset when she lost her phone. | general adjectives
+urgent | needing action immediately. e.g. Please call me back; it is urgent. | general adjectives
+various | several different. e.g. The course covers various topics, from AI to networks. | general adjectives
+vital | extremely important. e.g. Water is vital for all living things. | general adjectives
+willing (to) | happy to do something. e.g. I am willing to work hard to reach my goal. | general adjectives
+worried (about) | feeling that something bad may happen. e.g. My parents are worried about me living abroad alone. | general adjectives
+anxious | nervous and worried. e.g. I always feel anxious while waiting for my results. | general adjectives
+efficient (person) | working well without wasting time. e.g. She is very efficient and finishes tasks quickly. | general adjectives
+latest | newest. e.g. Have you seen the latest iPhone? | general adjectives
+modern | new; of the present time. e.g. Phnom Penh has many modern buildings now. | general adjectives
+ability | the skill to do something. e.g. Employers value the ability to work in a team. | general nouns & phrases
+advantage | a good point. e.g. One advantage of living in a city is the number of jobs. | general nouns & phrases
+advice | an opinion about what someone should do. e.g. My teacher gave me some useful advice about essay planning. | general nouns & phrases
+agreement | a shared decision. e.g. The two companies reached an agreement after months of talks. | general nouns & phrases
+aim | a goal. e.g. My aim is to score at least 7.0 in IELTS. | general nouns & phrases
+amount | how much of something. e.g. A large amount of plastic ends up in the sea. | general nouns & phrases
+apology | saying sorry. e.g. The airline offered an apology for the long delay. | general nouns & phrases
+appearance | how someone or something looks. e.g. Some people judge others by their appearance. | general nouns & phrases
+argument | a disagreement; or a reason for an opinion. e.g. The strongest argument for public transport is that it reduces traffic. | general nouns & phrases
+atmosphere | the feeling of a place. e.g. The café has a relaxing atmosphere. | general nouns & phrases
+attitude | the way you think and feel about something. e.g. A positive attitude helps you learn faster. | general nouns & phrases
+audience | the people watching or listening. e.g. The audience clapped after his presentation. | general nouns & phrases
+background | your family, education and experience. e.g. Students from different backgrounds study together at university. | general nouns & phrases
+behaviour | the way someone acts. e.g. Parents influence their children's behaviour. | general nouns & phrases
+benefit | an advantage or good result. e.g. The main benefit of remote work is saving time on commuting. | general nouns & phrases
+budget | a plan for how to spend money. e.g. I keep a monthly budget so I don't overspend. | general nouns & phrases
+career | the jobs you do during your working life. e.g. I want a career in software development. | general nouns & phrases
+cause | the reason something happens. e.g. Speeding is a major cause of road accidents. | general nouns & phrases
+choice | the act of choosing; an option. e.g. Choosing a university is an important choice. | general nouns & phrases
+comment | an opinion you say or write. e.g. My teacher wrote comments next to each mistake. | general nouns & phrases
+complaint | saying you are unhappy about something. e.g. The hotel received many complaints about the noise. | general nouns & phrases
+condition | the state of something; a rule. e.g. The road is in poor condition after the rain. | general nouns & phrases
+confidence | belief in yourself. e.g. Practice gives you confidence before the speaking test. | general nouns & phrases
+connection | a link between things. e.g. There is a clear connection between sleep and memory. | general nouns & phrases
+consequence | a result, often bad. e.g. Missing classes can have serious consequences. | general nouns & phrases
+contribution | something you give to help. e.g. Everyone made a contribution to the group project. | general nouns & phrases
+decision | a choice you make. e.g. Moving abroad is a big decision. | general nouns & phrases
+effect | a result or change. e.g. Social media has a strong effect on young people. | general nouns & phrases
+effort | hard work. e.g. Reaching Band 7 takes a lot of effort. | general nouns & phrases
+emergency | a sudden dangerous situation. e.g. Call 111 in an emergency in New Zealand. | general nouns & phrases
+equipment | tools or machines for a purpose. e.g. The gym has modern equipment. | general nouns & phrases
+evidence | facts that prove something. e.g. There is strong evidence that exercise improves memory. | general nouns & phrases
+experience | knowledge from doing something; an event. e.g. Working abroad was an amazing experience. | general nouns & phrases
+explanation | a reason or description. e.g. The answer key gives an explanation for every question. | general nouns & phrases
+facility | a building or service for a purpose. e.g. The university has excellent sports facilities. | general nouns & phrases
+feature | an important part or quality. e.g. The best feature of this app is the quiz mode. | general nouns & phrases
+feedback | comments on how well you did. e.g. Feedback from my teacher helps me improve. | general nouns & phrases
+goal | something you want to achieve. e.g. My goal is to move to New Zealand in 2027. | general nouns & phrases
+impact | a strong effect. e.g. Technology has had a huge impact on education. | general nouns & phrases
+impression | an opinion formed quickly. e.g. Arriving on time makes a good first impression. | general nouns & phrases
+issue | a problem or topic. e.g. Traffic is a big issue in Phnom Penh. | general nouns & phrases
+lack (of) | not having enough. e.g. A lack of sleep makes it hard to concentrate. | general nouns & phrases
+memory | the ability to remember; something remembered. e.g. I have happy memories of my childhood in the countryside. | general nouns & phrases
+method | a way of doing something. e.g. Flashcards are an effective method for learning vocabulary. | general nouns & phrases
+mistake | something done wrong. e.g. Everyone makes mistakes when learning a language. | general nouns & phrases
+opinion | what you think about something. e.g. In my opinion, public transport should be free. | general nouns & phrases
+opportunity | a chance to do something. e.g. Studying abroad gives you the opportunity to meet new people. | general nouns & phrases
+option | a choice. e.g. Renting is a cheaper option than buying a house. | general nouns & phrases
+pressure | stress from demands. e.g. Students face a lot of pressure to get high grades. | general nouns & phrases
+process | a series of steps. e.g. The visa application process can take several months. | general nouns & phrases
+progress | improvement over time. e.g. I have made good progress in reading this month. | general nouns & phrases
+purpose | the reason for something. e.g. The purpose of this test is to check your level. | general nouns & phrases
+quality | how good something is. e.g. The quality of the food was excellent. | general nouns & phrases
+quantity | an amount. e.g. Quality is more important than quantity. | general nouns & phrases
+range | a variety of things of one type. e.g. The shop sells a wide range of laptops. | general nouns & phrases
+relationship | a connection between people. e.g. I have a good relationship with my teammates. | general nouns & phrases
+reputation | what people think of someone or something. e.g. The university has an excellent reputation for engineering. | general nouns & phrases
+requirement | something that is needed. e.g. A degree is a requirement for this job. | general nouns & phrases
+result | what happens because of something. e.g. My test result showed that I need more listening practice. | general nouns & phrases
+skill | an ability to do something well. e.g. Communication is an important skill in any job. | general nouns & phrases
+solution | an answer to a problem. e.g. Building more roads is not always the best solution to traffic. | general nouns & phrases
+source | where something comes from. e.g. Trading is a second source of income for me. | general nouns & phrases
+standard | a level of quality. e.g. The standard of living in New Zealand is high. | general nouns & phrases
+success | achieving what you wanted. e.g. Hard work is the key to success. | general nouns & phrases
+suggestion | an idea or plan. e.g. Do you have any suggestions for improving my essay? | general nouns & phrases
+talent | a natural ability. e.g. She has a real talent for design. | general nouns & phrases
+task | a piece of work. e.g. Writing Task 2 is worth more marks than Task 1. | general nouns & phrases
+trend | a general direction of change. e.g. Online shopping is a growing trend in Cambodia. | general nouns & phrases
+value | how important or useful something is. e.g. I understand the value of a good education. | general nouns & phrases
+view | an opinion; what you can see. e.g. In my view, both sides have good arguments. | general nouns & phrases
+wealth | a large amount of money. e.g. Wealth does not always bring happiness. | general nouns & phrases
+in the long run | over a long period of time. e.g. Studying every day will pay off in the long run. | general nouns & phrases
+as soon as possible | very quickly. e.g. Please send me the report as soon as possible. | general nouns & phrases
+make a decision | decide. e.g. I need to make a decision about my career soon. | general nouns & phrases
+take responsibility (for) | accept that something is your duty or fault. e.g. A good leader takes responsibility for mistakes. | general nouns & phrases
+pay attention to | watch or listen carefully. e.g. Pay attention to the strong words in T/F/NG questions. | general nouns & phrases
+take advantage of | use an opportunity. e.g. Take advantage of free online courses. | general nouns & phrases
+have an impact on | affect. e.g. Sleep has a big impact on your exam performance. | general nouns & phrases
+in terms of | when talking about. e.g. In terms of salary, the tech industry is very attractive. | general nouns & phrases
+in my experience | based on what has happened to me. e.g. In my experience, studying in the afternoon works best. | general nouns & phrases
+to be honest | speaking truthfully. e.g. To be honest, I find listening Part 4 very difficult. | general nouns & phrases
+at the same time | together; but also. e.g. I work part-time and study at the same time. | general nouns & phrases
+as far as I know | from what I know. e.g. As far as I know, the exam is in June. | general nouns & phrases
+from time to time | sometimes. e.g. From time to time, I visit my hometown. | general nouns & phrases
+it's worth (+ -ing) | it is useful to do. e.g. It's worth visiting Kampot if you like quiet places. | general nouns & phrases
+on average | usually; as a mean amount. e.g. On average, I study for one hour a day. | general nouns & phrases
+in general | usually; overall. e.g. In general, Cambodians are very friendly to visitors. | general nouns & phrases
+by the way | used to add a new topic. e.g. By the way, did you finish the homework? | general nouns & phrases
+keen on | very interested in. e.g. I am keen on technology and business. | general nouns & phrases
+used to | did in the past but not now. e.g. I used to play football every day when I was a child. | general nouns & phrases
+on the way | while travelling somewhere. e.g. I listen to podcasts on the way to university. | general nouns & phrases
+make progress | improve. e.g. You will make progress if you review your mistakes. | general nouns & phrases

@@ -888,7 +888,7 @@ async function run() {
     await sleep(100);
     await page.shot('36-stats-version');
     check('version line is not hidden behind the tab bar', await page.eval(`return t.$('#appVersion').getBoundingClientRect().bottom <= t.$('.tabbar, nav').getBoundingClientRect().top`));
-    check('Stats shows the version', await page.eval(`return t.text('#appVersion') === 'Version v1.0.3'`), await page.eval(`return t.text('#appVersion')`));
+    check('Stats shows the version', await page.eval(`return t.text('#appVersion') === 'Version v1.0.4'`), await page.eval(`return t.text('#appVersion')`));
     check('stats: cards per type, no "due"', await page.eval(`return t.text('#typeCounts') === 'Words: 3 · Paraphrases: 2 · Phrases: 3' && !/\\bdue\\b/i.test(t.text('#view-stats'))`),
       await page.eval(`return [t.text('#typeCounts'), t.text('#view-stats')]`));
     await page.eval(`t.click('.tab[data-view="review"]')`);
@@ -1013,6 +1013,44 @@ async function run() {
     check('typing a word shows the link (look-after)', await page.eval(`return !t.$('#f-cambridge').hidden && t.$('#f-cambridge').href.endsWith('/english/look-after')`));
     await page.eval(`t.$('#cardDialog').close()`);
 
+    console.log('\nBuilt-in word lists: add them with one tap');
+    await page.eval(`t.click('.tab[data-view="cards"]')`);
+    check('Cards tab: "Add built-in word lists" button at the top', await page.eval(`return t.text('#packsBtn') === 'Add built-in word lists' && !!t.$('#dataPanel #packsBtn')`));
+    check('the lists are not downloaded until you open them', await page.eval(`return !window.FLASH_PACKS && !document.querySelector('script[src*="packs.js"]')`));
+    const mine = await page.eval(`const c = t.data().cards.find(c => c.type === 'paraphrase' && c.word === 'a lot of'); return c && { id: c.id, box: c.box, meaning: c.meaning }`);
+    const nBefore = await page.eval(`return t.data().cards.length`);
+    await page.eval(`t.click('#packsBtn')`);
+    check('Word lists box opens and lists the 5 lists', await page.waitFor(`t.$('#packsDialog').open && document.querySelectorAll('#packList .pack').length === 5`, 6000),
+      await page.eval(`return t.text('#packsBody')`));
+    check('each list shows its type, size and how many are new', await page.eval(`const items = [...document.querySelectorAll('#packList .pack')].map(li => li.textContent);
+      return items[0].includes('IELTS 300 words') && items[0].includes('Word') && items[0].includes('300 cards') && items[0].includes('300 new') &&
+        items[3].includes('Paraphrase') && items[4].includes('Phrase')`), await page.eval(`return [...document.querySelectorAll('#packList .pack')].map(li => li.textContent)`));
+    check('a paraphrase you already have is counted as already in your cards', await page.eval(`return t.text('#packList .pack[data-pack="paraphrase-150"] .pack-new').includes('already in your cards')`),
+      await page.eval(`return t.text('#packList .pack[data-pack="paraphrase-150"]')`));
+    await page.shot('41-word-lists');
+    const wPacks = await page.eval(`return document.documentElement.scrollWidth`);
+    check('Word lists box fits in 390px', wPacks <= 390 && await page.eval(`return t.$('#packsDialog').getBoundingClientRect().right <= 390`), wPacks);
+    check('Word lists box has space around its content', await page.eval(`const d = t.$('#packsDialog').getBoundingClientRect(), l = t.$('#packList').getBoundingClientRect(); return l.left - d.left >= 12 && d.right - l.right >= 12`),
+      await page.eval(`const d = t.$('#packsDialog').getBoundingClientRect(), l = t.$('#packList').getBoundingClientRect(); return [d.left, l.left, l.right, d.right]`));
+    await page.eval(`t.click('[data-action="pack-add"][data-pack="words-300"]')`);
+    check('"Add 300" adds the first list', await page.eval(`return t.data().cards.length === ${nBefore} + 300 && t.data().cards.filter(c => c.tags.includes('daily life')).length > 0`),
+      await page.eval(`return t.data().cards.length - ${nBefore}`));
+    check('says what was added; that list now shows "All in your cards"', await page.eval(`return t.text('#packsMsg').startsWith('Added 300 cards from “IELTS 300 words”') &&
+      t.text('#packList .pack[data-pack="words-300"] .pack-new') === 'All in your cards ✓' && t.$('#packList .pack[data-pack="words-300"] button').disabled`));
+    const expectAll = await page.eval(`return FlashLogic.cardsFromPacks(window.FLASH_PACKS, t.data().cards, t.today()).flat().length`);
+    check('"Add all lists" shows how many new cards it adds', await page.eval(`return t.text('#packsAddAll') === 'Add all lists (${expectAll} new cards)'`), await page.eval(`return t.text('#packsAddAll')`));
+    await page.eval(`t.click('#packsAddAll')`);
+    check('"Add all lists" adds the rest in one tap', await page.eval(`return t.data().cards.length === ${nBefore} + 300 + ${expectAll}`));
+    check('no word twice (same word and type)', await page.eval(`const k = t.data().cards.map(c => c.type + ':' + c.word.toLowerCase()); return new Set(k).size === k.length`));
+    check('your own card was left as it was', await page.eval(`const c = t.data().cards.find(c => c.id === ${JSON.stringify(mine && mine.id)}); return !!c && c.box === ${mine && mine.box} && c.meaning === ${JSON.stringify(mine && mine.meaning)}`));
+    check('then everything shows as added', await page.eval(`return t.$('#packsAddAll').disabled && t.text('#packsAddAll') === 'You have every word in these lists ✓' &&
+      [...document.querySelectorAll('#packList .pack button')].every(b => b.disabled)`));
+    await page.shot('42-word-lists-done');
+    await page.eval(`t.$('#packsDialog').close()`);
+    check('cards list behind it is updated', await page.eval(`return t.text('#view-cards').includes(t.data().cards.length + ' cards')`), await page.eval(`return t.text('#cardCount') || ''`));
+    await page.eval(`t.click('.tab[data-view="review"]')`);
+    check('the new tags can be chosen on the Review tab', await page.eval(`return [...t.$('#reviewTag').options].some(o => o.value === 'daily life') && [...t.$('#reviewTag').options].some(o => o.value === 'phrase')`));
+
     console.log('\nUpdates reach a phone that already has the app saved for offline use');
     check('offline copy (service worker) is installed', await page.eval(`const r = await Promise.race([navigator.serviceWorker.ready, t.wait(10000)]); return !!(r && r.active)`));
     const appJs = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
@@ -1046,8 +1084,8 @@ async function run() {
     server.overrides.clear();
     await softReload();
     await page.eval(`t.click('.tab[data-view="stats"]')`);
-    check('back online: the current version again', await page.eval(`return t.text('#appVersion') === 'Version v1.0.3'`));
-    check('only one saved copy, named after this version', await page.eval(`return (await caches.keys()).join() === 'ielts-flashcards-v1.0.3'`),
+    check('back online: the current version again', await page.eval(`return t.text('#appVersion') === 'Version v1.0.4'`));
+    check('only one saved copy, named after this version', await page.eval(`return (await caches.keys()).join() === 'ielts-flashcards-v1.0.4'`),
       await page.eval(`return caches.keys()`));
 
     console.log('\nDark mode screenshot');

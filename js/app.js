@@ -3,8 +3,9 @@
   'use strict';
 
   var L = window.FlashLogic;
-  // Shown at the bottom of the Stats tab. Change it with each update (and the ?v= in index.html).
-  var APP_VERSION = 'v1.0.2';
+  // Shown at the bottom of the Stats tab. Change it with each update, together with
+  // the ?v= numbers in index.html and CACHE in sw.js (a test checks they match).
+  var APP_VERSION = 'v1.0.3';
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 

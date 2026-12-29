@@ -17,9 +17,17 @@ const TYPES = {
   '.png': 'image/png'
 };
 
+// server.overrides (for tests): '/js/app.js' -> text to serve instead of the file.
+// server.offline = true: drop every connection, like a phone with no internet.
 export function startServer(port = 0) {
   const server = http.createServer((req, res) => {
+    if (server.offline) { req.socket.destroy(); return; }
     const urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (server.overrides.has(urlPath)) {
+      res.writeHead(200, { 'content-type': TYPES[path.extname(urlPath)] || 'text/plain', 'cache-control': 'no-cache' });
+      res.end(server.overrides.get(urlPath));
+      return;
+    }
     let file = path.normalize(path.join(ROOT, urlPath));
     if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
     if (urlPath.endsWith('/')) file = path.join(file, 'index.html');
@@ -29,6 +37,8 @@ export function startServer(port = 0) {
       res.end(data);
     });
   });
+  server.overrides = new Map();
+  server.offline = false;
   return new Promise(resolve => server.listen(port, '127.0.0.1', () => resolve(server)));
 }
 

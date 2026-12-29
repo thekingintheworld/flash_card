@@ -888,7 +888,7 @@ async function run() {
     await sleep(100);
     await page.shot('36-stats-version');
     check('version line is not hidden behind the tab bar', await page.eval(`return t.$('#appVersion').getBoundingClientRect().bottom <= t.$('.tabbar, nav').getBoundingClientRect().top`));
-    check('Stats shows the version', await page.eval(`return t.text('#appVersion') === 'Version v1.0.2'`), await page.eval(`return t.text('#appVersion')`));
+    check('Stats shows the version', await page.eval(`return t.text('#appVersion') === 'Version v1.0.3'`), await page.eval(`return t.text('#appVersion')`));
     check('stats: cards per type, no "due"', await page.eval(`return t.text('#typeCounts') === 'Words: 3 · Paraphrases: 2 · Phrases: 3' && !/\\bdue\\b/i.test(t.text('#view-stats'))`),
       await page.eval(`return [t.text('#typeCounts'), t.text('#view-stats')]`));
     await page.eval(`t.click('.tab[data-view="review"]')`);
@@ -1012,6 +1012,43 @@ async function run() {
     await page.eval(`t.$('#f-word').value = 'look after'; t.$('#f-word').dispatchEvent(new Event('input', { bubbles: true }))`);
     check('typing a word shows the link (look-after)', await page.eval(`return !t.$('#f-cambridge').hidden && t.$('#f-cambridge').href.endsWith('/english/look-after')`));
     await page.eval(`t.$('#cardDialog').close()`);
+
+    console.log('\nUpdates reach a phone that already has the app saved for offline use');
+    check('offline copy (service worker) is installed', await page.eval(`const r = await Promise.race([navigator.serviceWorker.ready, t.wait(10000)]); return !!(r && r.active)`));
+    const appJs = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+    const cssText = fs.readFileSync(path.join(ROOT, 'css', 'styles.css'), 'utf8');
+    // A soft reload goes through the service worker, like opening the app on a phone.
+    const softReload = async () => {
+      await page.send('Page.reload', {});
+      await sleep(300);
+      await page.waitFor(`document.readyState === 'complete' && document.querySelector('#view-review .panel')`, 8000);
+    };
+    await softReload();
+    check('page is served by the offline copy', await page.eval(`return !!navigator.serviceWorker.controller`));
+    // The website gets a new version
+    server.overrides.set('/js/app.js', appJs.replace(/APP_VERSION = 'v[^']*'/, "APP_VERSION = 'v9.9.9'"));
+    server.overrides.set('/css/styles.css', cssText + '\n.tabbar { outline: 3px solid rgb(1, 2, 3); }');
+    await softReload();
+    await page.eval(`t.click('.tab[data-view="stats"]')`);
+    check('the very next time the app opens, the new app file is used', await page.eval(`return t.text('#appVersion') === 'Version v9.9.9'`),
+      await page.eval(`return t.text('#appVersion')`));
+    check('…and the new style file too', await page.eval(`return getComputedStyle(t.$('.tabbar')).outlineColor === 'rgb(1, 2, 3)'`),
+      await page.eval(`return getComputedStyle(t.$('.tabbar')).outlineColor`));
+    // No internet: the saved copy (now the new version) still works
+    server.offline = true;
+    await softReload();
+    await page.eval(`t.click('.tab[data-view="stats"]')`);
+    check('offline: the app still opens from the saved copy, already updated', await page.eval(`return t.text('#appVersion') === 'Version v9.9.9' && !!t.$('.tile')`),
+      await page.eval(`return t.text('#view-stats')`));
+    await page.eval(`t.click('.tab[data-view="lookup"]')`);
+    check('offline: Look up page opens', await page.eval(`return !!t.$('#lookupInput')`));
+    server.offline = false;
+    server.overrides.clear();
+    await softReload();
+    await page.eval(`t.click('.tab[data-view="stats"]')`);
+    check('back online: the current version again', await page.eval(`return t.text('#appVersion') === 'Version v1.0.3'`));
+    check('only one saved copy, named after this version', await page.eval(`return (await caches.keys()).join() === 'ielts-flashcards-v1.0.3'`),
+      await page.eval(`return caches.keys()`));
 
     console.log('\nDark mode screenshot');
     await page.eval(`document.documentElement.dataset.theme = 'dark'; t.click('.tab[data-view="stats"]')`);

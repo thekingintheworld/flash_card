@@ -883,3 +883,16 @@ test('cambridgeUrl: spaces become "-", lower case, bracket notes dropped', () =>
   assert.equal(L.cambridgeUrl('a wide range of'), base + 'a-wide-range-of');
   assert.equal(L.dictionaryUrl(' Look  Up '), 'https://api.dictionaryapi.dev/api/v2/entries/en/look%20up');
 });
+
+test('the version is the same in js/app.js, index.html (?v=) and sw.js (cache name)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+  const app = /APP_VERSION = 'v([\d.]+)'/.exec(read('js/app.js'))[1];
+  const html = read('index.html').match(/\?v=([\d.]+)"/g).map(m => m.slice(3, -1));
+  const sw = /var CACHE = 'ielts-flashcards-v([\d.]+)'/.exec(read('sw.js'))[1];
+  assert.equal(html.length, 3, 'styles.css, logic.js and app.js all carry ?v=');
+  assert.ok(html.every(v => v === app), `index.html ?v= ${html} vs app ${app}`);
+  assert.equal(sw, app, 'sw.js cache name must change with each version, or phones keep the old files');
+});

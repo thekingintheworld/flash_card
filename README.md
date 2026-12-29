@@ -34,7 +34,9 @@ You need a free GitHub account. Then you can open the app on your phone from any
 4. After a minute or two the app is live at `https://YOUR-NAME.github.io/ielts-flashcards/`.
 5. On your phone, open that address and choose **Add to Home Screen** (Safari: Share button; Chrome: ⋮ menu). It then opens like an app and works without internet.
 
-When you upload a new version, open the app twice to see it (the first open refreshes the offline copy in the background).
+When you put a new version online, the app picks it up the next time it's opened with internet: when online it always loads the newest files from the website, and it uses the saved offline copy only when there's no internet (or the network takes more than 4 seconds). Check the version at the bottom of the Stats tab.
+
+*Updating from v1.0.2 or older:* those versions kept showing the saved copy. Close the app completely and open it again (twice if Stats still shows the old version). Don't clear the website's data in your browser settings: that would delete your cards.
 
 ## Your data
 
@@ -98,7 +100,7 @@ If the browser blocks copying, the text appears in a box so you can select it an
 - **Open in Cambridge** opens the word in the [Cambridge Dictionary](https://dictionary.cambridge.org/) in a new tab (spaces become "-", e.g. *look after* → `…/english/look-after`). If the word isn't found, or there's no internet, the page says **Word not found. Try Cambridge** (or that the dictionary couldn't be reached) with the same button.
 - Every card on the **Cards** tab has a **Cambridge ↗** button too (hidden while selecting cards), and so does the add/edit card form, under the word.
 
-**Stats:** total cards, cards known well (Box 5), cards in each box, review streak (days in a row with at least one review; it stays alive until the end of today if you reviewed yesterday), accuracy (first answers in reviews: right ÷ all) and cards of each type. The bottom of the Stats tab shows the app version (e.g. *Version v1.0.2*), so you can tell when the website has the latest update. If you change the app, raise `APP_VERSION` in `js/app.js` and the `?v=` numbers in `index.html` together; the new `?v=` makes phones download the new files instead of using old saved copies.
+**Stats:** total cards, cards known well (Box 5), cards in each box, review streak (days in a row with at least one review; it stays alive until the end of today if you reviewed yesterday), accuracy (first answers in reviews: right ÷ all) and cards of each type. The bottom of the Stats tab shows the app version (e.g. *Version v1.0.3*), so you can tell when the website has the latest update. If you change the app, raise `APP_VERSION` in `js/app.js`, the `?v=` numbers in `index.html` and `CACHE` in `sw.js` together (a test checks that they match). The new cache name makes every phone throw away its old offline copy.
 
 **Delete several cards:** on the Cards tab, tap **Select**, tap the cards you want (or **Select all** for every card the current search or tag filter shows), then **Delete**. Changing the filter takes hidden cards out of the selection, so you only delete cards you can see. Press **Done**, **✕** or **Esc** to stop selecting.
 
